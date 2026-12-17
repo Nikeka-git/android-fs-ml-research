@@ -1,10 +1,11 @@
-"""Compare parser scenarios on synthetic records and measure real ASB abstention."""
+"""Compare parser scenarios and optional static C99 checks on five synthetic records."""
 import argparse
 import json
 import re
+from collections import Counter
 from datetime import date
 from pathlib import Path
-from collections import Counter
+
 from asb_audit.core import analyze
 from asb_audit.workflow import Store, save
 from fs_ml.fs_ml import ROOT
@@ -15,7 +16,7 @@ def ablation():
     """Remove literal topic names from context without changing the factual map."""
     data=json.loads((ROOT/"data/bundle.real.json").read_bytes())
     pack=lambda o: json.dumps(o).encode()
-    pattern=re.compile(r"\b(ext4|f2fs|erofs|vold)\b",re.I)
+    pattern=re.compile(r"\b(ext4|f2fs|erofs|vold)\b",re.IGNORECASE)
     stats={}
     for label in ("original","names_removed"):
         if label=="names_removed":
@@ -31,7 +32,30 @@ def ablation():
     return stats
 
 
-def run(out,local_llm=False):
+def _compare_probes(store, aid, rows, modes):
+    """Use the same synthetic rows in every mode and export only journal metadata."""
+    for row in rows:
+        for mode in modes:
+            plan = store.create_probe(mode, aid=aid, cve=row["cve"])
+            if plan["status"] == "PASSED":
+                store.check_probe(plan["trigger_id"])
+
+    events = store.events()
+    checks = {e["trigger_id"]: e["syntax_check"] for e in events if e["event"] == "c_probe_verify"}
+    comparison = []
+    for event in events:
+        if event["event"] != "c_probe":
+            continue
+        item = {key: value for key, value in event.items() if key != "event"}
+        item["mode"] = item.pop("requested_mode")
+        item["status"] = item.pop("guardrail_status")
+        item["syntax_check"] = checks.get(item["trigger_id"])
+        item["executed"] = False
+        comparison.append(item)
+    save(store.root / "c_probe_comparison.json", comparison)
+
+
+def run(out, local_llm=False, c_probe=False):
     """Create a fresh journal. Run LLM modes only on five synthetic examples."""
     if out.exists():
         raise ValueError("Для нового эксперимента укажите несуществующий каталог.")
@@ -53,19 +77,32 @@ def run(out,local_llm=False):
                           "source": plan["source"], "status": plan["status"],
                           "trigger_id": plan["trigger_id"], "run_id": result.get("run_id"),
                           "verdict": result.get("verdict"), "reason": plan["reason"]})
+    if c_probe:
+        _compare_probes(store, aid, report["rows"], modes)
     summary = store.metrics()
     save(out / "research" / "comparison.json", pairs)
     print(f"Plans {len(pairs)}, runs {summary['runs']}, fallback {summary['fallback_count']}, "
           f"blocked {summary['guardrail_blocked']}")
-    save(out/"ablation.json",ablation())
+    if c_probe:
+        stats = summary["c_probes"]
+        print(f"C99 {stats['generated']}, sources {stats['by_source']}, "
+              f"blocked {stats['guardrail_blocked']}, calls {stats['total_llm_calls']}, "
+              f"syntax passed {stats['syntax_passed']}, failed {stats['syntax_failed']}, "
+              f"skipped {stats['syntax_skipped']}")
+    if (ROOT / "data/bundle.real.json").is_file():
+        save(out / "ablation.json", ablation())
+    else:
+        print("ASB ablation skipped: run python -m tools.prepare to build data/bundle.real.json.")
 
 
 if __name__=="__main__":
     ap=argparse.ArgumentParser()
     ap.add_argument("--out",type=Path,required=True)
     ap.add_argument("--local-llm",action="store_true")
+    ap.add_argument("--c-probe", action="store_true",
+                    help="Дополнительно проверить синтаксис C99 на пяти учебных CVE без выполнения.")
     args=ap.parse_args()
     try:
-        run(args.out,args.local_llm)
+        run(args.out, local_llm=args.local_llm, c_probe=args.c_probe)
     except (ValueError,OSError) as exc:
         ap.error(str(exc))

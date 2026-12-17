@@ -2615,16 +2615,20 @@ table.audit-table .score-track{display:none}
         if(!res.ok)throw Error(typeof json.detail==='string'?json.detail:'Проверьте входные параметры.');
         return json
       }
-      function attachProbePanel(panel){
-        // Standalone state. A CVE, its annotations and the parser log never enter this request.
+      function attachProbePanel(panel, aid, row){
         panel.innerHTML='<summary>Метаданные файла · C99</summary><div class="fields">'+
-          '<p class="tiny">Учебный файл fixture.txt. Только статическая проверка, без запуска и привязки к CVE.</p>'+
-          '<div class="h"><label for="cField">Поле</label><select id="cField">'+
-          '<option value="size">Размер файла</option><option value="links">Число ссылок</option>'+
-          '<option value="permissions">Права доступа</option><option value="block_size">Размер блока</option>'+
-          '<option value="fs_type">Тип ФС</option><option value="read_length">Длина чтения</option></select></div>'+
-          '<div class="h"><label for="cMode">Выбор шаблона</label><select id="cMode">'+
-          '<option value="rules">Вручную</option><option value="llm">Локальная LLM</option>'+
+          '<p class="tiny">Статическая проверка на учебных данных. Программа не запускается.</p>'+
+          '<div class="h"><label for="cField">Профиль</label><select id="cField">'+
+          '<option value="">По выбранной CVE</option>'+
+          '<option value="ext4_journal_metadata_probe">ext4 · метаданные</option>'+
+          '<option value="f2fs_checkpoint_extent_probe">F2FS · контрольная точка</option>'+
+          '<option value="erofs_ro_image_probe">EROFS · образ</option>'+
+          '<option value="vold_mount_policy_probe">vold · каталог</option>'+
+          '<option value="vfs_boundary_probe">VFS · границы файла</option>'+
+          '<option value="generic_fs_probe">Общий профиль ФС</option></select></div>'+
+          '<div class="h"><label for="cMode">Режим C99</label><select id="cMode">'+
+          '<option value="rules">Правила</option><option value="llm">Локальная LLM</option>'+
+          '<option value="hybrid">Правила + LLM</option>'+
           '<option value="dry-run">Предпросмотр</option><option value="policy_test">Контроль блокировки</option></select></div>'+
           '<button type="button" id="cBuild" class="btn-secondary">Показать C99</button>'+
           '<div id="cReport" hidden><div class="h"><b>C-Guardrail</b><span id="cBadge"></span></div>'+
@@ -2639,14 +2643,15 @@ table.audit-table .score-track{display:none}
         function clear(){current=null;report.hidden=true;msg.textContent=''}
         function busy(wait){
           build.disabled=mode.disabled=field.disabled=wait;
-          syntax.disabled=wait||!current||current.status!=='PASSED'||
+          syntax.disabled=wait||!current?.c_code||current.status!=='PASSED'||
             ['policy_test','dry-run'].includes(current.requested_mode);
         }
         field.onchange=mode.onchange=clear;
         build.onclick=async()=>{
-          clear();busy(true);msg.textContent='Проверка шаблона…';
+          clear();busy(true);msg.textContent='Подготовка C99…';
           try{
-            current=await request('/research/trigger',{artifact_kind:'c_probe',template:field.value,mode:mode.value});
+            const selection=field.value?{template:field.value}:{audit_id:aid,cve_id:row.cve};
+            current=await request('/research/trigger',{artifact_kind:'c_probe',mode:mode.value,...selection});
             const gate=current.guardrail,allowed=gate.status==='PASSED';
             get('cBadge').className='flag '+(allowed?'pass':'block');
             get('cBadge').textContent=gate.status;
@@ -2656,9 +2661,10 @@ table.audit-table .score-track{display:none}
               chip.className=rule.passed?'pass':'block';chip.title=rule.id;
               chip.textContent=(rule.passed?'✓ ':'× ')+labels[i];return chip;
             }));
-            get('cReason').textContent=current.template+' · '+current.source+' '+current.reason;
+            get('cReason').textContent=current.trigger_class+' · '+current.source+
+              ' · попыток LLM '+current.iterations+' '+current.reason;
             get('cHash').textContent='SHA-256 · '+gate.sha256;
-            get('cSource').textContent=current.c_code;
+            get('cSource').textContent=current.c_code??('Код отклонён. Нарушения — '+gate.violations.join(', '));
             get('cFilename').textContent=allowed&&mode.value!=='dry-run'?'diag_trigger.c':'Превью без сохранения';
             report.hidden=false;msg.textContent='';
           }catch(e){msg.textContent=e.message}finally{busy(false)}
@@ -2743,7 +2749,7 @@ table.audit-table .score-track{display:none}
           byId('labStats').onclick=()=>stats(false,true);
           if(rec.lab){
             byId('generate').textContent=rec.method==='policy_test'?'Проверить блокировку':'Сформировать тесты парсера';
-            attachProbePanel(byId('cLab'));
+            attachProbePanel(byId('cLab'),aid,row);
             byId('verify').textContent='Проверить сценарий';
           }
         }

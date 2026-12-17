@@ -1,7 +1,10 @@
 """Research journal, separate from public artifacts and the API layer."""
+import json
+
 from asb_audit.workflow import Store, safe_id, save
 from fs_ml.router import route_cve
-from . import llm_client, sandbox_adapter, research_metrics
+
+from . import llm_client, research_metrics, sandbox_adapter
 
 
 class ResearchStore(Store):
@@ -78,25 +81,54 @@ class ResearchStore(Store):
             save(self._guard("research_metrics.json"), summary)
             return summary
 
-    def create_probe(self, mode="rules", template="size"):
-        """Keep standalone C examples separate from both CVE plans and parser metrics."""
-        plan = llm_client.synthesize_scenario(None, None, mode, artifact_kind="c_probe", template=template)
-        if mode in ("policy_test", "dry-run") or plan["status"] != "PASSED":
-            return plan
+    def create_probe(self, mode="rules", template="ext4_journal_metadata_probe", *,
+                     aid=None, cve=None, max_iterations=2):
+        """Synthesize and persist a C-Guardrail-validated C99 diagnostic probe."""
+        row, route = None, None
+        if aid is not None or cve is not None:
+            if not aid or not cve:
+                raise ValueError("Укажите одновременно audit_id и cve_id.")
+            with self.lock:
+                _, rows = self.cache[safe_id(aid)]
+                row = rows[cve]
+                route = row["research_route"]
+
+        plan = llm_client.synthesize_scenario(
+            row, route, mode, max_iterations,
+            artifact_kind="c_probe",
+            template=template if route is None else None,
+        )
         with self.lock:
-            folder = self._guard("plans", safe_id(plan["trigger_id"]))
-            folder.mkdir(parents=True)
-            # Write exact LF bytes even on Windows. The manifest is the commit marker.
-            (folder / "diag_trigger.c").write_bytes(plan["c_code"].encode("utf8"))
-            save(folder / "probe.json", {k: v for k, v in plan.items() if k != "c_code"})
+            self._guard("audit_trail.jsonl")
+            gate = plan["guardrail"]
+            if mode not in ("policy_test", "dry-run"):
+                folder = self._guard("plans", safe_id(plan["trigger_id"]))
+                folder.mkdir(parents=True)
+                if plan["status"] == "PASSED" and plan.get("c_code"):
+                    (folder / "diag_trigger.c").write_bytes(plan["c_code"].encode("utf8"))
+                else:
+                    save(folder / "proposal.blocked.txt", "\n".join(gate["violations"]))
+                save(folder / "probe.json", {k: v for k, v in plan.items() if k != "c_code"})
+            fields = ("trigger_id", "cve_id", "trigger_class", "template", "requested_mode",
+                      "source", "model", "iterations", "generation_sec", "reason")
+            self._record_probe(
+                "c_probe", **{key: plan[key] for key in fields},
+                guardrail_status=gate["status"], violations=gate["violations"],
+                code_sha256=gate["sha256"],
+            )
         return plan
 
+    def _record_probe(self, event, **fields):
+        """Append only probe metadata under the store lock, without actor or audit context."""
+        self.root.mkdir(parents=True, exist_ok=True)
+        with self._guard("audit_trail.jsonl").open("a", encoding="utf8") as stream:
+            stream.write(json.dumps({"event": event, **fields}, ensure_ascii=False) + "\n")
+        self.metrics()
+
     def check_probe(self, tid):
-        """Accept only an on-disk eligible template with matching manifest and digest."""
-        import json
-        from .templates import TEMPLATES
-        from .code_extractor import LIMIT
+        """Revalidate on-disk C99 probe with C-Guardrail + SHA-256 and check syntax."""
         from .c_guardrail import check_c_guardrail
+        from .code_extractor import LIMIT
 
         with self.lock:
             manifest = self._guard("plans", safe_id(tid), "probe.json")
@@ -105,12 +137,21 @@ class ResearchStore(Store):
             with manifest.open("rb") as stream:
                 info = json.loads(stream.read(LIMIT + 1))
             path = self._guard("plans", tid, "diag_trigger.c")
+            if not path.is_file():
+                raise ValueError("Код C99 отклонён политикой и не сохранён.")
             with path.open("rb") as stream:
                 code = stream.read(LIMIT + 1).decode("utf8")
             if (not isinstance(info, dict) or info.get("trigger_id") != tid
                     or info.get("artifact_kind") != "c_probe" or info.get("status") != "PASSED"
                     or info.get("requested_mode") not in ("rules", "llm", "hybrid")
-                    or not isinstance(info.get("template"), str) or TEMPLATES.get(info["template"]) != code
-                    or info.get("guardrail") != check_c_guardrail(code)):
+                    or not isinstance(info.get("trigger_class"), str)
+                    or info.get("guardrail") != check_c_guardrail(code, template_name=info["trigger_class"])):
                 raise ValueError("Нарушена целостность примера C99.")
-        return {"artifact_kind": "c_probe", "trigger_id": tid, **sandbox_adapter.check_probe_syntax(code)}
+
+        result = sandbox_adapter.check_probe_syntax(code)
+        with self.lock:
+            self._record_probe(
+                "c_probe_verify", trigger_id=tid, guardrail_status=result["guardrail"]["status"],
+                syntax_check=result["syntax_check"], executed=result["executed"],
+            )
+        return {"artifact_kind": "c_probe", "trigger_id": tid, **result}

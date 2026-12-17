@@ -498,6 +498,180 @@
           "const": "literal_marker_match"
         }
       }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event",
+        "trigger_id",
+        "cve_id",
+        "trigger_class",
+        "template",
+        "requested_mode",
+        "source",
+        "model",
+        "iterations",
+        "guardrail_status",
+        "violations",
+        "code_sha256",
+        "generation_sec",
+        "reason"
+      ],
+      "properties": {
+        "event": {
+          "const": "c_probe"
+        },
+        "trigger_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "cve_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^CVE-[0-9]{4}-[0-9]{4,12}$"
+        },
+        "trigger_class": {
+          "enum": [
+            "ext4_journal_metadata_probe",
+            "f2fs_checkpoint_extent_probe",
+            "erofs_ro_image_probe",
+            "vold_mount_policy_probe",
+            "vfs_boundary_probe",
+            "generic_fs_probe"
+          ]
+        },
+        "template": {
+          "enum": [
+            "ext4_journal_metadata_probe",
+            "f2fs_checkpoint_extent_probe",
+            "erofs_ro_image_probe",
+            "vold_mount_policy_probe",
+            "vfs_boundary_probe",
+            "generic_fs_probe"
+          ]
+        },
+        "requested_mode": {
+          "enum": [
+            "rules",
+            "llm",
+            "hybrid",
+            "dry-run",
+            "policy_test"
+          ]
+        },
+        "source": {
+          "enum": [
+            "rules",
+            "local_llm",
+            "hybrid",
+            "fallback",
+            "dry-run",
+            "policy_test"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_./:@+-]{0,127}$"
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "guardrail_status": {
+          "enum": [
+            "PASSED",
+            "BLOCKED_BY_POLICY"
+          ]
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "NO_NETWORK_SYSCALL",
+              "NO_SHELL_OR_DANGEROUS_EXEC",
+              "NO_RAW_BLOCK_WRITE",
+              "NO_PRIV_ESCALATION",
+              "TMP_AUDIT_SCOPE_ONLY",
+              "EXTRACTION_FAILED"
+            ]
+          },
+          "uniqueItems": true,
+          "maxItems": 5
+        },
+        "code_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "generation_sec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "if": {
+        "properties": {
+          "guardrail_status": {
+            "const": "PASSED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "violations": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "violations": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event",
+        "trigger_id",
+        "guardrail_status",
+        "syntax_check",
+        "executed"
+      ],
+      "properties": {
+        "event": {
+          "const": "c_probe_verify"
+        },
+        "trigger_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "guardrail_status": {
+          "const": "PASSED"
+        },
+        "syntax_check": {
+          "enum": [
+            "passed",
+            "failed",
+            "skipped_no_compiler"
+          ]
+        },
+        "executed": {
+          "const": false
+        }
+      }
     }
   ]
 }

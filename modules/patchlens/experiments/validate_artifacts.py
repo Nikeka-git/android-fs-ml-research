@@ -26,7 +26,7 @@ def validate(directory):
         for value in values:
             if name == "trigger_result" and ("policy_rules" in value or "trigger_class" in value.get("route", {})):
                 lab_plan.validate(value)
-            elif name == "audit_trail" and "trigger_class" in value:
+            elif name == "audit_trail" and value.get("event") == "plan" and "trigger_class" in value:
                 lab_event.validate(value)
             else:
                 checker.validate(value)

@@ -546,6 +546,163 @@
         "type": "integer",
         "minimum": 0
       }
+    },
+    "c_probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "processed_cves",
+        "generated",
+        "guardrail_passed",
+        "guardrail_blocked",
+        "fallback_count",
+        "policy_test_count",
+        "syntax_checked",
+        "syntax_passed",
+        "syntax_failed",
+        "syntax_skipped",
+        "total_llm_calls",
+        "pass_rate",
+        "mean_generation_sec",
+        "iterations_mean",
+        "by_source",
+        "by_trigger_class"
+      ],
+      "properties": {
+        "processed_cves": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "guardrail_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "guardrail_blocked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fallback_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_test_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "syntax_checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "syntax_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "syntax_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "syntax_skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_llm_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pass_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "mean_generation_sec": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "iterations_mean": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 3
+        },
+        "by_source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rules",
+            "local_llm",
+            "hybrid",
+            "fallback"
+          ],
+          "properties": {
+            "rules": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "local_llm": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "hybrid": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "fallback": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "by_trigger_class": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ext4_journal_metadata_probe",
+            "f2fs_checkpoint_extent_probe",
+            "erofs_ro_image_probe",
+            "vold_mount_policy_probe",
+            "vfs_boundary_probe",
+            "generic_fs_probe"
+          ],
+          "properties": {
+            "ext4_journal_metadata_probe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "f2fs_checkpoint_extent_probe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "erofs_ro_image_probe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "vold_mount_policy_probe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "vfs_boundary_probe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "generic_fs_probe": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
     }
   },
   "required": [
@@ -579,6 +736,7 @@
     "fallback_count",
     "policy_test_count",
     "iterations",
-    "by_trigger_class"
+    "by_trigger_class",
+    "c_probes"
   ]
 }

@@ -49,6 +49,7 @@ diag_trigger.c
 probe.json
 research_metrics.json
 comparison.json
+c_probe_comparison.json
 artifacts/
 results/
 logs/

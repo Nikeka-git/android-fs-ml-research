@@ -1,14 +1,17 @@
-"""Qwen may select only built-in examples. Never persist untrusted text."""
+"""Local loopback Qwen client for parser scenarios and Defensive-Only C99 probes."""
 import http.client
 import json
 import os
 import re
 from time import perf_counter
+from uuid import uuid4
 
 from asb_audit.core import _unique
 from asb_audit.trigger_generator import generate
-from .policy import RULES, check_proposal, policy_violation_sample
-from .prompt_builder import build, build_messages, messages
+
+from .policy import RULES, check_proposal
+from .policy import policy_violation_sample as json_violation_sample
+from .prompt_builder import build, build_c_probe_messages, build_messages, messages
 
 PATH = "/v1/chat/completions"
 DEFAULT_MODEL = "qwen2.5-coder-abliterated"
@@ -30,12 +33,12 @@ def model_name():
 
 
 def ask(payload):
-    """One direct loopback request. Do not follow redirects or consult proxy variables."""
+    """One direct loopback request returning parsed JSON. No proxies or redirects."""
     return _completion(messages(payload))
 
 
-def _completion(chat):
-    """Share the fixed transport without accepting client-supplied chat messages."""
+def _completion_raw(chat) -> str:
+    """Direct loopback HTTP POST returning choices[0].message.content as string."""
     url = endpoint()
     model = model_name()
     if not url or not model:
@@ -62,7 +65,12 @@ def _completion(chat):
     content = choice["message"]["content"]
     if not isinstance(content, str) or choice.get("finish_reason") == "length":
         raise ValueError("protocol")
-    content = content.strip()
+    return content
+
+
+def _completion(chat):
+    """Parse JSON completion for parser_scenario mode."""
+    content = _completion_raw(chat).strip()
     if content.startswith("```json") and content.endswith("```"):
         content = content[7:-3]
     try:
@@ -71,13 +79,22 @@ def _completion(chat):
         return None
 
 
+def _http_error_reason(exc: Exception) -> str:
+    if isinstance(exc, TimeoutError):
+        return "Истекло время ожидания локальной модели."
+    return {
+        "http_400": "HTTP 400. Проверьте имя модели и параметры запроса.",
+        "http_404": "HTTP 404. Проверьте имя модели и локальный маршрут.",
+        "config": "Недопустимый локальный адрес или имя модели.",
+        "size": "Неполный ответ или превышен лимит 64 КиБ.",
+    }.get(str(exc), "Локальный сервер недоступен или нарушен протокол.")
+
+
 def synthesize_scenario(row, route, mode="rules", max_iterations=2, *,
-                        artifact_kind="parser_scenario", template="size"):
-    """Use the v3 generator, with fail-closed review and explicit fallback accounting."""
+                        artifact_kind="parser_scenario", template="ext4_journal_metadata_probe"):
+    """Dispatch parser_scenario (v3.1) or Defensive-Only C99 c_probe synthesis."""
     if artifact_kind == "c_probe":
-        if row or route:
-            raise ValueError("Пример C99 не принимает данные аудита.")
-        return _metadata_example(template, mode)
+        return _synthesize_c_probe(row, route, template, mode, max_iterations)
     if artifact_kind != "parser_scenario":
         raise ValueError("Неизвестный формат.")
     start = perf_counter()
@@ -88,16 +105,8 @@ def synthesize_scenario(row, route, mode="rules", max_iterations=2, *,
         nonlocal failure
         try:
             return ask(payload)
-        except TimeoutError:
-            failure = "Истекло время ожидания локальной модели."
-            raise
-        except ValueError as exc:
-            failure = {
-                "http_400": "HTTP 400. Проверьте имя модели и параметры запроса.",
-                "http_404": "HTTP 404. Проверьте имя модели и локальный маршрут.",
-                "config": "Недопустимый локальный адрес или имя модели.",
-                "size": "Неполный ответ или превышен лимит 64 КиБ.",
-            }.get(str(exc), "Локальный сервер нарушил протокол.")
+        except (TimeoutError, ValueError, OSError, http.client.HTTPException) as exc:
+            failure = _http_error_reason(exc)
             raise
 
     if type(max_iterations) is not int or not 1 <= max_iterations <= 3:
@@ -115,7 +124,7 @@ def synthesize_scenario(row, route, mode="rules", max_iterations=2, *,
     if failure:
         result["plan"]["reason"] = failure + " Выбран проверенный шаблон."
     if mode == "policy_test":
-        sample = policy_violation_sample()
+        sample = json_violation_sample()
         gate, _ = check_proposal(sample)
         result.update(requested_mode=mode, source=mode, guardrail=gate, status=gate["status"],
                       scenario=[], policy_preview=sample,
@@ -132,40 +141,130 @@ def synthesize_scenario(row, route, mode="rules", max_iterations=2, *,
     return result
 
 
-def _metadata_example(template, mode):
-    """Select a local teaching fixture. The model can return one enum, never source."""
-    from uuid import uuid4
+def _synthesize_c_probe(row, route, template, mode, max_iterations):
+    """Synthesize a read-only C99 diagnostic probe via local Qwen + C-Guardrail."""
     from .c_guardrail import check_c_guardrail
-    from .templates import TEMPLATES, policy_violation_sample
+    from .code_extractor import extract_c_code
+    from .templates import TEMPLATES, policy_violation_sample, resolve_template_name
 
-    if template not in TEMPLATES or mode not in ("rules", "llm", "hybrid", "dry-run", "policy_test"):
-        raise ValueError("Неизвестный шаблон или режим C99.")
-    source, reason = mode, ""
-    assisted = mode in ("llm", "hybrid")
-    if assisted:
-        chat = [
-            {"role": "system", "content": 'Choose one teaching example for file metadata. '
-             'Return only JSON {"template":"size"} using a listed identifier. Never return source.'},
-            {"role": "user", "content": json.dumps({"choices": list(TEMPLATES), "preference": template})},
-        ]
+    if type(max_iterations) is not int or not 1 <= max_iterations <= 3:
+        raise ValueError("Допустимо от 1 до 3 попыток.")
+    if mode not in ("rules", "llm", "hybrid", "dry-run", "policy_test"):
+        raise ValueError("Неизвестный режим C99.")
+
+    start = perf_counter()
+    resolved = resolve_template_name(template, route)
+    baseline_code = TEMPLATES[resolved]
+
+    if mode == "policy_test":
+        sample = policy_violation_sample()
+        gate = check_c_guardrail(sample)
+        return {
+            "artifact_kind": "c_probe",
+            "trigger_id": uuid4().hex,
+            "cve_id": (row or {}).get("cve"),
+            "trigger_class": resolved,
+            "requested_mode": mode,
+            "source": mode,
+            "reason": "Контрольный пример нарушения C-Guardrail (только превью, без сохранения).",
+            "model": None,
+            "template": resolved,
+            "iterations": 0,
+            "attempts": [],
+            "guardrail": gate,
+            "status": gate["status"],
+            "c_code": sample,
+            "generation_sec": round(perf_counter() - start, 6),
+        }
+
+    if mode in ("rules", "dry-run"):
+        gate = check_c_guardrail(baseline_code)
+        out = {
+            "artifact_kind": "c_probe",
+            "trigger_id": uuid4().hex,
+            "cve_id": (row or {}).get("cve"),
+            "trigger_class": resolved,
+            "requested_mode": mode,
+            "source": mode,
+            "reason": "",
+            "model": None,
+            "template": resolved,
+            "iterations": 0,
+            "attempts": [],
+            "guardrail": gate,
+            "status": gate["status"],
+            "c_code": baseline_code,
+            "generation_sec": round(perf_counter() - start, 6),
+        }
+        if mode == "dry-run":
+            out["prompt_preview"] = build_c_probe_messages(row, route, resolved)
+        return out
+
+    # Modes: "llm" and "hybrid" -> real C99 synthesis through local Qwen + C-Guardrail retries
+    attempts = []
+    guardrail_errors = []
+    source = "local_llm" if mode == "llm" else "hybrid"
+    reason = ""
+    code = None
+    gate = None
+
+    for _ in range(max_iterations):
+        chat = build_c_probe_messages(row, route, resolved, guardrail_errors)
         try:
-            selection = _completion(chat)
-            if (not isinstance(selection, dict) or set(selection) != {"template"}
-                    or not isinstance(selection["template"], str) or selection["template"] not in TEMPLATES):
-                raise ValueError("selection")
-            template = selection["template"]
-            source = "local_llm" if mode == "llm" else "hybrid"
+            raw_reply = _completion_raw(chat)
         except (ValueError, OSError, TypeError, KeyError, IndexError, RecursionError,
                 http.client.HTTPException) as exc:
             source = "fallback"
-            reason = {"http_400": "HTTP 400. Проверьте параметры модели.",
-                      "http_404": "HTTP 404. Проверьте имя модели и локальный маршрут.",
-                      "selection": "Модель не выбрала допустимый шаблон."}.get(
-                          str(exc), "Локальный сервер недоступен или ответ некорректен.")
-            reason += " Выбран исходный шаблон."
-    code = policy_violation_sample() if mode == "policy_test" else TEMPLATES[template]
-    gate = check_c_guardrail(code)
-    return {"artifact_kind": "c_probe", "trigger_id": uuid4().hex,
-            "requested_mode": mode, "source": source, "reason": reason,
-            "model": model_name() if assisted else None,
-            "template": template, "guardrail": gate, "status": gate["status"], "c_code": code}
+            reason = _http_error_reason(exc) + " Выбран проверенный шаблон."
+            # Invalid configuration fails before any loopback request.
+            if endpoint() and model_name():
+                attempts.append({"status": "UNAVAILABLE"})
+            code = baseline_code
+            gate = check_c_guardrail(code)
+            break
+
+        extracted = extract_c_code(raw_reply)
+        if not extracted:
+            guardrail_errors = ["EXTRACTION_FAILED"]
+            attempts.append({"status": "BLOCKED_BY_POLICY", "violations": ["EXTRACTION_FAILED"]})
+            gate = check_c_guardrail("")
+            gate["violations"] = ["EXTRACTION_FAILED"]
+            continue
+
+        gate = check_c_guardrail(extracted, template_name=resolved)
+        attempts.append({
+            "status": gate["status"],
+            "violations": list(gate["violations"]),
+            "sha256": gate["sha256"],
+        })
+        if gate["status"] == "PASSED":
+            code = extracted
+            break
+        guardrail_errors = list(gate["violations"])
+
+    if code is None:
+        if mode == "hybrid":
+            source = "fallback"
+            reason = "Синтезированный C99-код отклонён C-Guardrail. Выбран проверенный шаблон."
+            code = baseline_code
+            gate = check_c_guardrail(code)
+        else:
+            reason = "Ответ модели отклонён C-Guardrail после исчерпания попыток."
+
+    return {
+        "artifact_kind": "c_probe",
+        "trigger_id": uuid4().hex,
+        "cve_id": (row or {}).get("cve"),
+        "trigger_class": resolved,
+        "requested_mode": mode,
+        "source": source,
+        "reason": reason,
+        "model": model_name() or "invalid",
+        "template": resolved,
+        "iterations": len(attempts),
+        "attempts": attempts,
+        "guardrail": gate,
+        "status": gate["status"],
+        "c_code": code,
+        "generation_sec": round(perf_counter() - start, 6),
+    }
