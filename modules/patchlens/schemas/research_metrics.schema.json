@@ -1,0 +1,500 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "research_metrics",
+  "type": "object",
+  "properties": {
+    "plans": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pass_rate": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "verdicts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "mean_generation_sec": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "mean_verification_sec": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "audits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "queue_entries": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unique_planned_cve": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "executable_triggers": {
+      "const": 0
+    },
+    "model_enabled": {
+      "type": "boolean"
+    },
+    "assertions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "assertions_passed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "distinct_cases": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ml_covered": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "case_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "by_source": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "object",
+          "properties": {
+            "plans": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pass_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "verdicts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "mean_generation_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "mean_verification_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "required": [
+            "plans",
+            "passed",
+            "runs",
+            "pass_rate",
+            "verdicts",
+            "mean_generation_sec",
+            "mean_verification_sec"
+          ]
+        },
+        "local_llm": {
+          "type": "object",
+          "properties": {
+            "plans": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pass_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "verdicts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "mean_generation_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "mean_verification_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "required": [
+            "plans",
+            "passed",
+            "runs",
+            "pass_rate",
+            "verdicts",
+            "mean_generation_sec",
+            "mean_verification_sec"
+          ]
+        },
+        "hybrid": {
+          "type": "object",
+          "properties": {
+            "plans": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pass_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "verdicts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "mean_generation_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "mean_verification_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "required": [
+            "plans",
+            "passed",
+            "runs",
+            "pass_rate",
+            "verdicts",
+            "mean_generation_sec",
+            "mean_verification_sec"
+          ]
+        },
+        "fallback": {
+          "type": "object",
+          "properties": {
+            "plans": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pass_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "verdicts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "mean_generation_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "mean_verification_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "required": [
+            "plans",
+            "passed",
+            "runs",
+            "pass_rate",
+            "verdicts",
+            "mean_generation_sec",
+            "mean_verification_sec"
+          ]
+        },
+        "dry-run": {
+          "type": "object",
+          "properties": {
+            "plans": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pass_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "verdicts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "mean_generation_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "mean_verification_sec": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "required": [
+            "plans",
+            "passed",
+            "runs",
+            "pass_rate",
+            "verdicts",
+            "mean_generation_sec",
+            "mean_verification_sec"
+          ]
+        }
+      },
+      "required": [
+        "rules",
+        "local_llm",
+        "hybrid",
+        "fallback",
+        "dry-run"
+      ]
+    },
+    "by_mode": {
+      "type": "object"
+    },
+    "ml": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "accuracy": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "coverage": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "macro_f1": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "dataset": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "accuracy",
+            "coverage",
+            "macro_f1",
+            "dataset"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reference_asb": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "predictions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coverage": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "explicit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accuracy": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "macro_f1": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "size",
+        "predictions",
+        "coverage",
+        "explicit",
+        "accuracy",
+        "macro_f1",
+        "reason"
+      ]
+    }
+  },
+  "required": [
+    "plans",
+    "passed",
+    "runs",
+    "pass_rate",
+    "verdicts",
+    "mean_generation_sec",
+    "mean_verification_sec",
+    "audits",
+    "queue_entries",
+    "unique_planned_cve",
+    "executable_triggers",
+    "model_enabled",
+    "assertions",
+    "assertions_passed",
+    "distinct_cases",
+    "ml_covered",
+    "case_counts",
+    "by_source",
+    "by_mode",
+    "ml",
+    "reference_asb"
+  ]
+}

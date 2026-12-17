@@ -1,0 +1,77 @@
+{
+  "asb": {
+    "CVE-2099-90001": [
+      [
+        "2026-12-02",
+        "Kernel (ext4)"
+      ],
+      [
+        "2026-10-05",
+        "System"
+      ]
+    ],
+    "CVE-2099-90002": [
+      [
+        "2026-11-05",
+        "Kernel components / F2FS"
+      ]
+    ],
+    "CVE-2099-90003": [
+      [
+        "2026-09-01",
+        "System: EROFS"
+      ]
+    ],
+    "CVE-2099-90004": [
+      [
+        "2026-12-01",
+        "Media Framework"
+      ]
+    ],
+    "CVE-2099-90005": [
+      [
+        "2025-01-05",
+        "Kernel"
+      ]
+    ],
+    "CVE-2099-90006": [
+      [
+        "2026-12-01",
+        "Framework"
+      ]
+    ]
+  },
+  "context": {
+    "CVE-2099-90001": {
+      "path_hints": [
+        "journal extent"
+      ],
+      "kernel_branch": "demo-6.1",
+      "description": "journal metadata"
+    },
+    "CVE-2099-90002": {
+      "path_hints": [
+        "segment checkpoint"
+      ],
+      "description": "checkpoint storage"
+    },
+    "CVE-2099-90003": {
+      "path_hints": [
+        "readonly image"
+      ],
+      "description": "compressed image"
+    },
+    "CVE-2099-90004": {
+      "path_hints": [
+        "audio codec"
+      ],
+      "description": "audio session"
+    },
+    "CVE-2099-90005": {
+      "path_hints": [
+        "volume manager"
+      ],
+      "description": "volume daemon"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "patchlens",
+  "name": "PatchLens",
+  "kind": "research-infrastructure",
+  "status": "prototype",
+  "description": "Локальный аудит ASB, оценка тем и воспроизводимые тесты парсера журналов.",
+  "maintainers": [],
+  "environment": {
+    "python": ">=3.11",
+    "ci_matrix": [
+      "3.11",
+      "3.13"
+    ],
+    "platforms": [
+      "Linux",
+      "Windows"
+    ]
+  },
+  "verified_file_systems": [],
+  "evidence": [
+    "modules/patchlens/docs/verification.md"
+  ],
+  "limitations": [
+    "Учебная разметка тем. Полный срез ASB поставляется отдельно.",
+    "Сценарии проверяют парсер. Подключения к устройствам нет."
+  ],
+  "note": "Ветка готовит импорт v3.1. Номер выпуска и дата публикации подтверждаются тегом после review."
+}

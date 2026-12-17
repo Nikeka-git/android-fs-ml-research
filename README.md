@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="modules/README.md"><img src="https://img.shields.io/badge/модули-2-1e293b?style=flat-square&amp;labelColor=0f172a" alt="2 исследовательских модуля"></a>
+  <a href="modules/README.md"><img src="https://img.shields.io/badge/модули-3-1e293b?style=flat-square&amp;labelColor=0f172a" alt="3 исследовательских модуля"></a>
   <a href="data/diagnostic-texts/manifest.json"><img src="https://img.shields.io/badge/публичные_тексты-12-0f766e?style=flat-square&amp;labelColor=0f172a" alt="12 публичных диагностических текстов"></a>
   <a href="evidence/imports/android-poc-research/FILE_INDEX.csv"><img src="https://img.shields.io/badge/исходные_тексты_импорта-204-4338ca?style=flat-square&amp;labelColor=0f172a" alt="204 исходных текста в исследовательском импорте"></a>
   <a href="https://github.com/Nikeka-git/android-fs-ml-research/tree/prob-period-1"><img src="https://img.shields.io/badge/версия-prob--period--1-475569?style=flat-square&amp;labelColor=0f172a" alt="Апробационная версия prob-period-1"></a>
