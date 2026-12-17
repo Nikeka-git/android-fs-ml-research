@@ -150,10 +150,14 @@ def load_dataset(registry=REGISTRY, extra_json=None):
 
 def ablation_names_removed(row):
     """Remove literal topic names from text and path hints on a copy."""
-    paths = [NAMES.sub(" ", path).strip() for path in row.get("path_hints", [])]
+    # The feature tokenizer splits identifiers on underscores, whereas regex \b does not.
+    def strip_names(text):
+        return NAMES.sub(" ", text.replace("_", " ")).strip()
+
+    paths = [strip_names(path) for path in row.get("path_hints", [])]
     return {
         **row,
-        "description": NAMES.sub(" ", row["description"]).strip(),
+        "description": strip_names(row["description"]),
         "path_hints": [p for p in paths if p],
     }
 
@@ -186,8 +190,10 @@ def _check_split(train, test):
             raise ValueError("Совпадение полных наборов word:* между train и test.")
 
 
-def split_dataset(rows, seed=SEED):
+def split_dataset(rows, seed=SEED, *, min_test_per_class=2):
     """Prefer one global time boundary. Keep tied dates together when possible."""
+    if min_test_per_class not in (1, 2):
+        raise ValueError("Минимум тестовых примеров на класс должен быть 1 или 2.")
     unique = {}
     for row in rows:
         cid = row["cve_id"]
@@ -205,7 +211,7 @@ def split_dataset(rows, seed=SEED):
         remaining[row["label"]] -= 1
         if (
             row["date"] < ordered[i]["date"]
-            and min(remaining.values()) >= 2
+            and min(remaining.values()) >= min_test_per_class
             and all(early[label] >= 4 for label in LABELS)
             and 0.25 <= (len(ordered) - i) / len(ordered) <= 0.30
         ):
@@ -279,7 +285,7 @@ def _fit(rows):
 
 
 def _experiment(rows, report):
-    train, test, strategy = split_dataset(rows)
+    train, test, strategy = split_dataset(rows, min_test_per_class=report["min_test_per_class"])
     stripped_test = [ablation_names_removed(r) for r in test]
     original, features = _fit(train)
     ablated, reduced_features = _fit([ablation_names_removed(r) for r in train])
@@ -288,6 +294,8 @@ def _experiment(rows, report):
         split_strategy=strategy,
         train_size=len(train),
         test_size=len(test),
+        train_last_date=max(row["date"] for row in train),
+        test_first_date=min(row["date"] for row in test),
         train_distribution=_counts(train),
         test_distribution=_counts(test),
         train_ids=[r["cve_id"] for r in train],
@@ -361,9 +369,12 @@ def _markdown(report):
             ),
             "",
             (
-                "Хронологическое разбиение использует одну границу дат. Если она не позволяет "
-                "выделить 25–30% с достаточным числом примеров каждого класса, применяется стратификация."
+                f"Минимум тестовых CVE на класс для хронологического разбиения — {report['min_test_per_class']}. "
+                f"Последняя дата обучения — {report['train_last_date']}, первая дата теста — {report['test_first_date']}. "
+                "При отсутствии подходящей границы дат для 25–30% тестовых CVE применяется стратификация."
             ),
+            "",
+            "При абляции имена ФС удаляются из описаний и путей с учётом разделителей внутри идентификаторов.",
             "",
             "## Сравнение методов",
             "",
@@ -408,7 +419,7 @@ def _markdown(report):
     return "\n".join(lines) + "\n"
 
 
-def run(out, registry=REGISTRY, extra_json=None):
+def run(out, registry=REGISTRY, extra_json=None, *, min_test_per_class=2):
     """Train in memory only and write the same two reports for all support levels."""
     rows, stats = load_dataset(registry, extra_json)
     canonical = json.dumps(rows, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
@@ -425,6 +436,7 @@ def run(out, registry=REGISTRY, extra_json=None):
         "seed": SEED,
         "class_distribution": distribution,
         "minimum_per_class": MIN_SUPPORT,
+        "min_test_per_class": min_test_per_class,
         "class_shortfall": missing,
         "split_strategy": None,
         "train_size": 0,
@@ -454,6 +466,10 @@ def main():
     parser.add_argument("--registry", type=Path, default=REGISTRY)
     parser.add_argument("--extra-json", type=Path)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--min-test-per-class", type=int, choices=(1, 2), default=2,
+        help="Минимум тестовых CVE каждого класса для хронологического разбиения (по умолчанию 2).",
+    )
     try:
         report = run(**vars(parser.parse_args()))
     except (TypeError, ValueError, OSError, csv.Error) as exc:

@@ -127,6 +127,27 @@ class RealMLEvaluation(unittest.TestCase):
         for part in (train, test):
             self.assertEqual({r["label"] for r in part}, set(LABELS))
 
+    def test_chronological_singleton_requires_explicit_opt_in(self):
+        records = examples()
+        records[-2]["date"] = "2025-01-01"
+        records[5]["date"] = "2025-08-01"
+        self.write_csv(records)
+        rows, _ = load_dataset(self.registry)
+        self.assertEqual(split_dataset(rows)[2], "stratified")
+        report = run(self.out, self.registry, min_test_per_class=1)
+        self.assertEqual(report["split_strategy"], "chronological")
+        self.assertEqual(report["test_distribution"]["other"], 1)
+        self.assertLess(report["train_last_date"], report["test_first_date"])
+
+    def test_ablation_removes_topic_tokens_inside_identifiers(self):
+        from fs_ml.fs_ml import vector
+
+        row = {"description": "ext4_inode z_erofs", "path_hints": ["fs/f2fs_node.c", "src/VOLD_parser"]}
+        stripped = vector(ablation_names_removed(row))
+        self.assertTrue({"word:inode", "word:node", "word:parser"}.issubset(stripped))
+        for name in ("ext4", "f2fs", "erofs", "vold"):
+            self.assertNotIn("word:" + name, stripped)
+
     def test_duplicate_words_fail_before_training_including_ablation(self):
         self.write_csv(examples())
         rows, _ = load_dataset(self.registry)
