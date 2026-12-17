@@ -1,0 +1,504 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Research parser scenario",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trigger_id",
+    "cve_id",
+    "model",
+    "source",
+    "requested_mode",
+    "generation_sec",
+    "seed",
+    "temperature",
+    "kind",
+    "plan",
+    "guardrail",
+    "iterations",
+    "attempts",
+    "status",
+    "hypothesis",
+    "scenario",
+    "route",
+    "reason",
+    "policy_rules"
+  ],
+  "properties": {
+    "trigger_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "cve_id": {
+      "type": "string",
+      "pattern": "^CVE-[0-9]{4}-[0-9]{4,12}$"
+    },
+    "model": {
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "local_llm",
+        "rules",
+        "fallback",
+        "dry-run",
+        "hybrid",
+        "policy_test"
+      ]
+    },
+    "requested_mode": {
+      "enum": [
+        "rules",
+        "llm",
+        "dry-run",
+        "hybrid",
+        "policy_test"
+      ]
+    },
+    "generation_sec": {
+      "type": "number",
+      "minimum": 0
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "temperature": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "kind": {
+      "const": "parser_scenario"
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "reason",
+        "status",
+        "steps"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "local_llm",
+            "rules",
+            "fallback",
+            "dry-run",
+            "hybrid",
+            "policy_test"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "BLOCKED_BY_POLICY",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "guardrail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "violations",
+        "sanitized_preview",
+        "sha256"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "PASSED",
+            "BLOCKED_BY_POLICY"
+          ]
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sanitized_preview": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "iterations": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "UNAVAILABLE"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "PASSED",
+                  "BLOCKED_BY_POLICY"
+                ]
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "status",
+              "sha256",
+              "violations"
+            ]
+          }
+        ]
+      },
+      "maxItems": 3
+    },
+    "status": {
+      "enum": [
+        "PASSED",
+        "BLOCKED_BY_POLICY"
+      ]
+    },
+    "hypothesis": {
+      "type": "string"
+    },
+    "scenario": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "enum": [
+              "marker",
+              "clean",
+              "patch",
+              "partial",
+              "empty"
+            ]
+          },
+          "expected": {
+            "enum": [
+              "CONFIRMED",
+              "NOT_REPRODUCED",
+              "PATCHED",
+              "INCONCLUSIVE",
+              "ERROR"
+            ]
+          }
+        },
+        "required": [
+          "case",
+          "expected"
+        ]
+      },
+      "maxItems": 5
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fs",
+        "profile",
+        "confidence",
+        "source",
+        "fs_source",
+        "fs_relevance",
+        "trigger_class",
+        "race_capable"
+      ],
+      "properties": {
+        "fs": {
+          "type": "string"
+        },
+        "profile": {
+          "enum": [
+            "generic_log",
+            "volume_records",
+            "filesystem_log",
+            "missing_context"
+          ]
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "ml",
+            "explicit",
+            "heuristic"
+          ]
+        },
+        "fs_source": {
+          "enum": [
+            "explicit",
+            "ml",
+            "abstain"
+          ]
+        },
+        "fs_relevance": {
+          "enum": [
+            "ext4",
+            "F2FS",
+            "EROFS",
+            "vold",
+            "other",
+            "unknown"
+          ]
+        },
+        "trigger_class": {
+          "enum": [
+            "ext4_log",
+            "f2fs_log",
+            "erofs_log",
+            "volume_records",
+            "kernel_log",
+            "generic_log"
+          ]
+        },
+        "race_capable": {
+          "const": false
+        }
+      }
+    },
+    "reason": {
+      "type": "string"
+    },
+    "policy_rules": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": false,
+      "prefixItems": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "const": "UNEXPECTED_FORMAT"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "passed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "const": "INVALID_COUNT"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "passed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "const": "UNKNOWN_CODE"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "passed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "const": "DUPLICATE_CODE"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "passed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "const": "INVALID_JSON"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "passed"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "prompt_preview": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "user",
+              "system"
+            ]
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "policy_preview": {
+      "const": {
+        "checks": [
+          "regression"
+        ],
+        "cases": [
+          "clean"
+        ],
+        "extra": true
+      }
+    },
+    "llm_calls": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "requested_mode": {
+            "const": "policy_test"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "policy_preview"
+        ],
+        "properties": {
+          "status": {
+            "const": "BLOCKED_BY_POLICY"
+          },
+          "scenario": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "policy_preview"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "requested_mode": {
+            "const": "dry-run"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "prompt_preview"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "prompt_preview"
+          ]
+        }
+      }
+    }
+  ]
+}

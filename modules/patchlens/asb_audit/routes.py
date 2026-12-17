@@ -45,15 +45,23 @@ def mount(app, store):
     @app.middleware("http")
     async def protect(request: Request, call_next):
         from fastapi.responses import JSONResponse
-        if request.method == "POST" and request.url.path in ("/trigger","/verify","/research/trigger","/research/verify"):
+        def reject(message, status):
+            return JSONResponse({"detail": message}, status, headers={"Cache-Control": "no-store"})
+
+        path = request.url.path
+        if path.startswith("/research/") and not any(
+            getattr(route, "path", "") == "/research/trigger" for route in app.routes
+        ):
+            return reject("Not Found", 404)
+        if request.method == "POST" and path in ("/trigger","/verify","/research/trigger","/research/verify"):
             origin = request.headers.get("origin")
             if origin and origin != "http://" + request.headers.get("host",""):
-                return JSONResponse({"detail":"Неверный Origin"}, 403)
+                return reject("Неверный Origin", 403)
             if request.headers.get("content-type","").split(";")[0].lower() != "application/json":
-                return JSONResponse({"detail":"Ожидается JSON"}, 415)
+                return reject("Ожидается JSON", 415)
             n = request.headers.get("content-length","")
             if not n.isascii() or not n.isdigit() or len(n)>7 or int(n)>420000:
-                return JSONResponse({"detail":"Недопустимый объём запроса"}, 413)
+                return reject("Недопустимый объём запроса", 413)
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         return response

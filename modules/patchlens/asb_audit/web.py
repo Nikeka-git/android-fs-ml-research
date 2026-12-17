@@ -81,7 +81,9 @@ async def audit(request: Request, component: Annotated[list[str] | None, Query()
                          component, links_raw=links, hints=hints, enabled=ml)
         store.prepare(report, bytes(raw), llm_top)
         if research is not None:
+            from research_trigger_engine.llm_client import endpoint
             research.bind(report)
+            report["research_endpoint"] = endpoint()
         return {"report": report, "markdown": markdown(report)}
 
     try:

@@ -1211,6 +1211,21 @@
       }
     }
   #review {font-size:12px;display:grid;gap:10px;color:#34343a}
+#review .lab-panel {background:#fff;border:1px solid #e4e4e7;padding:12px;display:grid;gap:10px;min-width:0}
+#review .c-lab {border:1px solid #e4e4e7;background:#fff;padding:10px;min-width:0}
+#review .c-lab summary {color:#1d4ed8;font-size:12px}
+#review .c-lab .fields {display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:10px}
+#review .c-lab pre {max-height:265px;border:1px solid #e4e4e7;background:#fafafa;tab-size:4}
+#review .c-lab .lab-checks {margin:8px 0}
+#review .c-lab .lab-checks span {font-size:10px}
+#review .lab-panel label {font-weight:600;display:flex;gap:8px;align-items:center;color:#18181b}
+#review .lab-panel input {accent-color:#1d4ed8}
+#review .lab-panel dl {display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+#review .lab-panel dd,#review .lab-endpoint,#review .lab-hash {font:11px/1.5 var(--font-mono);overflow-wrap:anywhere}
+#review .lab-panel dt,#review .lab-endpoint,#review .lab-hash {color:#52525b}
+#review .lab-checks {display:flex;flex-wrap:wrap;gap:5px}
+#review .lab-checks span {font-size:11px;padding:3px 6px;border:1px solid #e4e4e7;border-radius:3px}
+#review {grid-template-columns:minmax(0,1fr)}
 #review .h {display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
 #review select,#review textarea {border:1px solid #d4d4d8;border-radius:3px;padding:6px;font:inherit;background:white;color:#18181b;max-width:100%}
 #review textarea {display:block;width:100%;height:78px}
@@ -2600,6 +2615,63 @@ table.audit-table .score-track{display:none}
         if(!res.ok)throw Error(typeof json.detail==='string'?json.detail:'Проверьте входные параметры.');
         return json
       }
+      function attachProbePanel(panel){
+        // Standalone state. A CVE, its annotations and the parser log never enter this request.
+        panel.innerHTML='<summary>Метаданные файла · C99</summary><div class="fields">'+
+          '<p class="tiny">Учебный файл fixture.txt. Только статическая проверка, без запуска и привязки к CVE.</p>'+
+          '<div class="h"><label for="cField">Поле</label><select id="cField">'+
+          '<option value="size">Размер файла</option><option value="links">Число ссылок</option>'+
+          '<option value="permissions">Права доступа</option><option value="block_size">Размер блока</option>'+
+          '<option value="fs_type">Тип ФС</option><option value="read_length">Длина чтения</option></select></div>'+
+          '<div class="h"><label for="cMode">Выбор шаблона</label><select id="cMode">'+
+          '<option value="rules">Вручную</option><option value="llm">Локальная LLM</option>'+
+          '<option value="dry-run">Предпросмотр</option><option value="policy_test">Контроль блокировки</option></select></div>'+
+          '<button type="button" id="cBuild" class="btn-secondary">Показать C99</button>'+
+          '<div id="cReport" hidden><div class="h"><b>C-Guardrail</b><span id="cBadge"></span></div>'+
+          '<div class="lab-checks" id="cRules"></div><div class="tiny" id="cReason"></div>'+
+          '<div class="lab-hash" id="cHash"></div><b id="cFilename"></b><pre tabindex="0" id="cSource"></pre>'+
+          '<button type="button" id="cSyntax" class="btn-secondary">Проверить синтаксис</button></div>'+
+          '<div class="tiny" id="cMessage" role="status"></div></div>';
+        const get=id=>panel.querySelector('#'+id);
+        const build=get('cBuild'),mode=get('cMode'),field=get('cField'),report=get('cReport'),
+          syntax=get('cSyntax'),msg=get('cMessage');
+        let current=null;
+        function clear(){current=null;report.hidden=true;msg.textContent=''}
+        function busy(wait){
+          build.disabled=mode.disabled=field.disabled=wait;
+          syntax.disabled=wait||!current||current.status!=='PASSED'||
+            ['policy_test','dry-run'].includes(current.requested_mode);
+        }
+        field.onchange=mode.onchange=clear;
+        build.onclick=async()=>{
+          clear();busy(true);msg.textContent='Проверка шаблона…';
+          try{
+            current=await request('/research/trigger',{artifact_kind:'c_probe',template:field.value,mode:mode.value});
+            const gate=current.guardrail,allowed=gate.status==='PASSED';
+            get('cBadge').className='flag '+(allowed?'pass':'block');
+            get('cBadge').textContent=gate.status;
+            const labels=['Сеть','Процессы','Запись','Привилегии','Шаблон и путь'];
+            get('cRules').replaceChildren(...gate.rules.map((rule,i)=>{
+              const chip=document.createElement('span');
+              chip.className=rule.passed?'pass':'block';chip.title=rule.id;
+              chip.textContent=(rule.passed?'✓ ':'× ')+labels[i];return chip;
+            }));
+            get('cReason').textContent=current.template+' · '+current.source+' '+current.reason;
+            get('cHash').textContent='SHA-256 · '+gate.sha256;
+            get('cSource').textContent=current.c_code;
+            get('cFilename').textContent=allowed&&mode.value!=='dry-run'?'diag_trigger.c':'Превью без сохранения';
+            report.hidden=false;msg.textContent='';
+          }catch(e){msg.textContent=e.message}finally{busy(false)}
+        };
+        syntax.onclick=async()=>{
+          busy(true);msg.textContent='Проверка синтаксиса…';
+          try{
+            const result=await request('/research/verify',{artifact_kind:'c_probe',trigger_id:current.trigger_id});
+            msg.textContent=({passed:'Синтаксис проверен. Код не запускался.',failed:'Проверка не пройдена. Проверьте компилятор и заголовки.',
+              skipped_no_compiler:'Проверка пропущена. GCC и Clang не найдены.'})[result.syntax_check];
+          }catch(e){msg.textContent=e.message}finally{busy(false)}
+        };
+      }
       function drawReview(row){
         const node=byId('review');
         if(!row.tier||!state.report.audit_id||state.engine!=='fastapi'){
@@ -2612,35 +2684,50 @@ table.audit-table .score-track{display:none}
         const pred=Object.entries(fs.probabilities).sort((a,b)=>b[1]-a[1]);
         const route=row.research_route;
         const prefix=rec.lab?'/research':'';
-        const lab=route?'<div class="notice"><label><input type="checkbox" id="lab"> <b>Research Contour</b> · тесты парсера</label>'+
-          '<div class="tiny">Тема · '+escapeHtml(route.fs)+' / '+escapeHtml(route.source)+(route.confidence===null?'':' / '+percent(route.confidence))+
-          '<br>Профиль · '+escapeHtml(route.profile)+'</div><button id="labStats" class="btn-secondary">Метрики исследования</button></div>':'';
+        const lab=route?'<section class="lab-panel"><label><input type="checkbox" id="lab"> Research Contour (Diploma Core)</label>'+
+          '<dl><dt>Тема</dt><dd>'+escapeHtml(route.fs)+' · '+escapeHtml(route.fs_source)+(route.confidence===null?'':' · '+percent(route.confidence))+'</dd>'+
+          '<dt>Тесты</dt><dd>'+escapeHtml(route.trigger_class)+'</dd></dl>'+
+          '<div class="lab-endpoint">'+escapeHtml(state.report.research_endpoint||'Адрес модели отклонён')+'</div>'+
+          '<button id="labStats" class="btn-secondary">Метрики исследования</button></section>':'';
+        const researchMode=rec.lab?'<option value="policy_test">Контроль блокировки</option>':'';
+        const policy=rec.lab && plan?'<div class="lab-checks">'+plan.policy_rules.map((rule,i)=>
+          '<span class="'+(rule.passed?'pass':'block')+'" title="'+escapeHtml(rule.id)+'">'+
+          (rule.passed?'✓ ':'× ')+['Формат','Количество','Словарь','Уникальность','JSON'][i]+'</span>').join('')+'</div>'+
+          '<div class="lab-hash">SHA-256 · '+escapeHtml(plan.guardrail.sha256)+'</div>':'';
         const ok=plan && plan.guardrail.status==='PASSED';
         node.innerHTML='<div class="h phase">01 &nbsp; ML-анализ<span class="flag">'+row.tier+'</span></div>'+
         '<div class="h"><span>Тема · '+escapeHtml(fs.label==='unknown'?'нет данных':fs.label)+'</span><span class="tiny">'+({explicit:'Метка ФС',ml:'ML · учебная модель',abstain:'Модель воздержалась'})[fs.source]+'</span></div>'+
         (pred.length?'<details><summary>Оценки ML · '+escapeHtml(pred[0][0])+' '+percent(pred[0][1])+'</summary><pre>'+escapeHtml(JSON.stringify(fs.probabilities,null,2))+'</pre><p class="tiny">Учебные данные. Оценки не меняют итоговый балл.</p></details>':'')+
         '<details><summary>Признаки и оценка приоритета</summary><pre>'+escapeHtml(JSON.stringify(row.features,null,2))+'</pre><p class="tiny">Прогноз приоритета · '+escapeHtml(row.priority_ml.label)+' · учебная модель. В очереди действует правило '+row.tier+'.</p></details>'+
-        lab+'<div class="phase">02 &nbsp; Диагностический сценарий</div>'+
-        '<div class="h"><label for="method">Источник</label><select id="method"><option value="rules">Правила</option><option value="llm">Локальная LLM</option><option value="hybrid">Правила + LLM</option><option value="dry-run">Предпросмотр</option></select></div>'+
+        lab+(rec.lab?'<details class="c-lab" id="cLab"></details>':'')+'<div class="phase">02 &nbsp; Диагностический сценарий</div>'+
+        '<div class="h"><label for="method">Источник</label><select id="method"><option value="rules">Правила</option><option value="llm">Локальная LLM</option><option value="hybrid">Правила + LLM</option><option value="dry-run">Предпросмотр</option>'+researchMode+'</select></div>'+
         '<button id="generate" class="btn-secondary">Сформировать сценарий</button>'+
-        (plan?'<div class="h"><span>Guardrail · '+escapeHtml(plan.source)+'</span><span class="flag '+(ok?'pass':'block')+'">'+escapeHtml(plan.guardrail.status)+'</span></div>'+
-        (plan.plan.reason?'<div class="tiny">'+escapeHtml(plan.plan.reason)+'</div>':'')+
+        (plan?'<div class="h"><span>'+(rec.lab?'JSON Guardrail':'Guardrail')+' · '+escapeHtml(plan.source)+'</span><span class="flag '+(ok?'pass':'block')+'">'+escapeHtml(plan.guardrail.status)+'</span></div>'+
+        policy+(plan.plan.reason?'<div class="tiny">'+escapeHtml(plan.plan.reason)+'</div>':'')+
         '<div class="tiny">'+escapeHtml(plan.model)+' · попыток LLM '+plan.iterations+'</div>'+
         (ok?'<div class="result">'+escapeHtml(plan.hypothesis)+'<br>Тесты · '+escapeHtml(plan.scenario.map(t=>t.case).join(', '))+'</div>':'')+
-        '<details><summary>JSON сценария</summary><pre id="preview"></pre></details>':'')+
+        '<details '+(rec.lab?'open':'')+'><summary>'+(plan.prompt_preview?'Запрос к модели':'JSON сценария')+'</summary><pre id="preview"></pre>'+
+        (rec.lab?'<button type="button" class="btn-secondary" id="copyScenario">Копировать JSON</button>':'')+'</details>':'')+
         '<div class="phase">03 &nbsp; Проверка парсера</div><div class="h"><label for="box">Данные</label><select id="box"><option value="mock">Учебный прогон</option><option value="log_import">Импорт журнала</option><option value="cuttlefish_stub">Cuttlefish · заглушка</option></select></div>'+
         '<select aria-label="Учебный сценарий" id="example"><option value="signal">Маркер KASAN</option><option value="kfence">KFENCE</option><option value="ext4">EXT4</option><option value="f2fs">F2FS</option><option value="erofs">EROFS</option><option value="bug">BUG</option><option value="patched">Учебная отметка о патче</option><option value="clean">Завершено без маркера</option><option value="ambiguous">Неполная запись</option><option value="error">Пустой журнал</option></select>'+
         '<textarea id="log" maxlength="65536" placeholder="Обезличенный фрагмент журнала до 64 КиБ"></textarea>'+
         '<button id="verify" class="btn-primary">Запустить проверку</button><div class="tiny" id="explain"></div>'+
         '<div role="status" id="msg" class="tiny"></div><div id="outcome"></div>';
-        if(plan)byId('preview').textContent=JSON.stringify(plan,null,2);
+        if(plan){
+          const preview=rec.lab?(plan.prompt_preview||plan.policy_preview||
+            (ok?JSON.parse(plan.guardrail.sanitized_preview):{violations:plan.guardrail.violations})):plan;
+          byId('preview').textContent=JSON.stringify(preview,null,2);
+          if(rec.lab)byId('copyScenario').onclick=()=>{
+            byId('copyScenario').textContent=copyTextSafe(byId('preview').textContent)?'Скопировано':'Выделите текст вручную';
+          };
+        }
         byId('method').value=rec.method;byId('box').value=rec.box;byId('example').value=rec.example;
         function paint(){
           if(route)byId('lab').disabled=!!rec.busy;
           const mock=rec.box==='mock';
           byId('log').hidden=rec.box!=='log_import';byId('example').hidden=!mock;
           byId('explain').textContent=mock?'Симуляция на учебных данных. Не проверяет CVE на устройстве.':'Только разбор текста. Подключение к эмулятору не выполняется.';
-          byId('verify').disabled=!ok||plan?.source==='dry-run'||!!rec.busy;
+          byId('verify').disabled=!ok||['dry-run','policy_test'].includes(plan?.requested_mode)||!!rec.busy;
           for(const key of ['generate','box','method','example','log'])byId(key).disabled=!!rec.busy;
           byId('msg').textContent=rec.busy?'Обработка…':(rec.err||'');
           const r=rec.run; evidence(row,rec);
@@ -2651,10 +2738,14 @@ table.audit-table .score-track{display:none}
         if(route){
           byId('lab').checked=!!rec.lab;
           byId('lab').onchange=e=>{
-            rec.lab=e.target.checked;rec.run=rec.plan=rec.err=null;drawReview(row)
+            rec.lab=e.target.checked;if(rec.method==='policy_test')rec.method='rules';rec.run=rec.plan=rec.err=null;drawReview(row)
           };
           byId('labStats').onclick=()=>stats(false,true);
-          if(rec.lab)byId('generate').textContent='Сформировать тесты парсера';
+          if(rec.lab){
+            byId('generate').textContent=rec.method==='policy_test'?'Проверить блокировку':'Сформировать тесты парсера';
+            attachProbePanel(byId('cLab'));
+            byId('verify').textContent='Проверить сценарий';
+          }
         }
         byId('method').onchange=e=>{rec.method=e.target.value;rec.plan=rec.run=rec.err=null;drawReview(row)};
         for(const name of ['box','example'])byId(name).onchange=e=>{rec[name]=e.target.value;rec.run=rec.err=null;paint()};
@@ -2663,7 +2754,7 @@ table.audit-table .score-track{display:none}
           rec.busy=true;rec.err='';rec.run=null;paint();
           try{
             if(isPlan){rec.plan=null;rec.plan=await request(prefix+'/trigger',{cve_id:row.cve,audit_id:aid,mode:rec.method,max_iterations:2})}
-            else rec.run=await request(prefix+'/verify',{cve_id:row.cve,trigger_id:plan.trigger_id,sandbox_mode:rec.box,fixture:rec.example,log:rec.box==='mock'?'':byId('log').value});
+            else rec.run=await request(prefix+'/verify',{cve_id:row.cve,trigger_id:plan.trigger_id,sandbox_mode:rec.box,fixture:rec.example,log:rec.box==='log_import'?byId('log').value:''});
           }catch(e){rec.err=e.message}
           rec.busy=false;
           if(state.report?.audit_id===aid){
@@ -2696,6 +2787,8 @@ table.audit-table .score-track{display:none}
           if(!ml && m.recent?.length)byId('chart').innerHTML+='<p style="margin-top:14px">Последние события · UTC</p>'+table([['Время','Событие','CVE','Итог'],...m.recent.map(e=>[e.timestamp.slice(11,19),e.event,e.cve_id||'—',e.verdict||e.guardrail_status||'—'])]);
           if(research){
             byId('statsTitle').textContent='Research Contour · журнал и покрытие';
+            byId('chart').innerHTML+=summary([['Допуск',pct(m.pass_rate)],['Откаты',m.fallback_count],['Контроль политики',m.policy_test_count]])+
+              table([['Класс тестов','Сценарии'],...Object.entries(m.by_trigger_class)]);
             const a=m.reference_asb;
             byId('chart').innerHTML+='<p>Подвыборка ASB · прогнозов '+a.predictions+' из '+a.size+'. Явных меток '+a.explicit+'. '+escapeHtml(a.reason)+'</p>';
           }

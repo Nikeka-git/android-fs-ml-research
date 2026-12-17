@@ -8,7 +8,7 @@ from collections import Counter
 from asb_audit.core import analyze
 from asb_audit.workflow import Store, save
 from fs_ml.fs_ml import ROOT
-from research_trigger_engine.routes import ResearchStore
+from research_trigger_engine.store import ResearchStore
 
 
 def ablation():
@@ -42,11 +42,21 @@ def run(out,local_llm=False):
     store=ResearchStore(out/"research")
     store.bind(report)
     modes=["rules","llm","hybrid"] if local_llm else ["rules"]
-    for row,fixture in zip(report["rows"],("signal","clean","ambiguous","patched","error")):
+    pairs = []
+    for row,fixture in zip(report["rows"],("signal","clean","ambiguous","patched","error"), strict=True):
         for mode in modes:
             plan=store.create(aid,row["cve"],mode)
-            store.check(row["cve"],plan["trigger_id"],"mock",fixture)
-    save(out/"research"/"research_metrics.json",store.metrics())
+            result = {}
+            if plan["status"] == "PASSED":
+                result = store.check(row["cve"], plan["trigger_id"], "mock", fixture)
+            pairs.append({"cve_id": row["cve"], "fixture": fixture, "mode": mode,
+                          "source": plan["source"], "status": plan["status"],
+                          "trigger_id": plan["trigger_id"], "run_id": result.get("run_id"),
+                          "verdict": result.get("verdict"), "reason": plan["reason"]})
+    summary = store.metrics()
+    save(out / "research" / "comparison.json", pairs)
+    print(f"Plans {len(pairs)}, runs {summary['runs']}, fallback {summary['fallback_count']}, "
+          f"blocked {summary['guardrail_blocked']}")
     save(out/"ablation.json",ablation())
 
 

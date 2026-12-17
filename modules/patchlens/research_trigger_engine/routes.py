@@ -1,42 +1,26 @@
-"""A separate opt-in API. Public plans and research scenarios occupy separate stores."""
+"""Research-only endpoints share the validation middleware of the public API."""
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 from asb_audit.routes import call, Plan, Evidence, HTTPException
-from asb_audit.workflow import Store
-from asb_audit.trigger_generator import generate
-from fs_ml.router import route_cve
-from . import llm_client, sandbox_adapter, research_metrics
-from .prompt_builder import build
+from .store import ResearchStore
 
 
-class ResearchStore(Store):
-    """Use public audit identifiers, independent scenario IDs and a private journal."""
-    evaluate_plan=staticmethod(sandbox_adapter.evaluate)
+class ResearchPlan(Plan):
+    mode: Literal["rules", "llm", "hybrid", "dry-run", "policy_test"] = "dry-run"
 
-    def bind(self, report):
-        """Attach derived routing decisions to the last four live audits."""
-        aid=report["audit_id"]
-        rows={r["cve"]:r for r in report["rows"]}
-        for cid,row in rows.items():
-            row["research_route"]=route_cve(cid,row)
-        ctx={"audit_id":aid,"sha256":report["sha256"],"filters":report["components"],
-             "as_of":report["as_of"]}
-        with self.lock:
-            self.cache[aid]=(ctx,rows)
-            if len(self.cache)>4:
-                self.cache.popitem(last=False)
-            self.record("audit",ctx,matched=len(rows),total=report["total"],ml_mode=report["ml_mode"],
-                        ml_covered=report["ml_covered"],llm_top=0)
 
-    @staticmethod
-    def generate_plan(row,mode,prompt,max_iterations):
-        """Restrict model input to one parser profile and schema feedback."""
-        route=row["research_route"]
-        result=generate(row,mode,max_iterations=max_iterations,
-                        profile=build(route),client=llm_client.ask)
-        result["route"]={k:v for k,v in route.items() if k!="path_hints"}
-        return result
+class ProbeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    artifact_kind: Literal["c_probe"]
+    mode: Literal["rules", "llm", "hybrid", "dry-run", "policy_test"] = "rules"
+    template: str = Field(default="size", max_length=32)
 
-    def metrics(self):
-        return research_metrics.metrics(self.events())
+
+class SyntaxRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    artifact_kind: Literal["c_probe"]
+    trigger_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
 def mount_research(app,root):
@@ -44,13 +28,17 @@ def mount_research(app,root):
     store=ResearchStore(root)
 
     @app.post("/research/trigger")
-    def scenario(p:Plan):
+    def scenario(p: ResearchPlan | ProbeRequest):
+        if isinstance(p, ProbeRequest):
+            return call(store.create_probe, p.mode, p.template)
         if not p.audit_id or p.meta:
             raise HTTPException(422,"Укажите audit_id верхнего уровня.")
         return call(store.create,p.audit_id,p.cve_id,p.mode,"",p.max_iterations)
 
     @app.post("/research/verify")
-    def verify(p:Evidence):
+    def verify(p: Evidence | SyntaxRequest):
+        if isinstance(p, SyntaxRequest):
+            return call(store.check_probe, p.trigger_id)
         return call(store.check,p.cve_id,p.trigger_id,p.sandbox_mode,p.fixture,p.log)
 
     @app.get("/research/metrics")

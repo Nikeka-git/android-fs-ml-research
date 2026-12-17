@@ -158,3 +158,103 @@ class WebTests(unittest.TestCase):
                 server.should_exit=True
                 worker.join(5)
                 del self.port
+
+@unittest.skipIf(uvicorn is None, "Установите веб-зависимости")
+class ResearchWebTests(unittest.TestCase):
+    """Import a new application under each feature flag without changing global state."""
+    api = WebTests.api
+
+    def start(self, flag):
+        import importlib.util
+        import tempfile
+        from unittest.mock import patch
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        module = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location("asb_audit._isolated", module / "asb_audit/web.py")
+        web = importlib.util.module_from_spec(spec)
+        with patch.dict("os.environ", PATCHLENS_RESEARCH=flag, PATCHLENS_HOME=str(root)):
+            spec.loader.exec_module(web)
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        self.port = sock.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(web.app, log_level="error"))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(setattr, server, "should_exit", True)
+        for _ in range(200):
+            if server.started:
+                break
+            time.sleep(.025)
+        self.assertTrue(server.started)
+        self.root = root
+        report = self.api("/audit?as_of=2026-12-17", json.loads((module / "data/demo.json").read_bytes()))["report"]
+        self.req = dict(audit_id=report["audit_id"], cve_id=report["rows"][0]["cve"], mode="rules")
+        self.assertEqual("research_route" in report["rows"][0], flag == "1")
+
+    def test_disabled(self):
+        self.start("0")
+        for path in ("trigger", "verify"):
+            self.api("/research/" + path, {}, 404)
+        self.api("/research/metrics", None, 404)
+        self.api("/research/runs/" + "a" * 32, None, 404)
+        self.assertFalse((self.root / "research").exists())
+
+    def test_previews_denied(self):
+        self.start("1")
+        for mode in ("policy_test", "dry-run"):
+            plan = self.api("/research/trigger", dict(self.req, mode=mode))
+            self.assertEqual(len(plan["policy_rules"]), 5)
+            self.api("/research/verify", dict(cve_id=self.req["cve_id"], trigger_id=plan["trigger_id"]), 422)
+        self.api("/trigger", dict(self.req, mode="policy_test"), 422)
+        self.assertEqual(self.api("/research/metrics")["policy_test_count"], 1)
+        self.assertEqual(self.api("/metrics")["plans"], 0)
+
+    def test_namespaces(self):
+        self.start("1")
+        for prefix, other in (("", "/research"), ("/research", "")):
+            plan = self.api(prefix + "/trigger", self.req)
+            req = dict(cve_id=self.req["cve_id"], trigger_id=plan["trigger_id"])
+            self.api(other + "/verify", req, 404)
+            run = self.api(prefix + "/verify", req)
+            self.api(other + "/runs/" + run["run_id"], None, 404)
+            self.assertEqual(self.api(prefix + "/runs/" + run["run_id"])["verification_result"], run)
+
+    def test_headers(self):
+        self.start("1")
+        for hdr, expected in [({"Origin": "http://other.invalid"}, 403),
+                              ({"Content-Type": "text/plain"}, 415), ({"Content-Length": "420001"}, 413),
+                              ({}, 200)]:
+            conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+            try:
+                conn.request("POST", "/research/trigger", json.dumps(self.req),
+                             {"Content-Type": "application/json", **hdr})
+                response = conn.getresponse()
+                self.assertEqual(response.status, expected)
+                self.assertEqual(response.getheader("Cache-Control"), "no-store")
+                response.read()
+            finally:
+                conn.close()
+
+    def test_c_probe_api(self):
+        from unittest.mock import patch
+        self.start("1")
+        req = {"artifact_kind": "c_probe", "template": "permissions"}
+        self.api("/trigger", {**self.req, **req}, 422)
+        self.api("/research/trigger", {**self.req, **req}, 422)
+        self.api("/research/trigger", dict(req, code="input"), 422)
+        plan = self.api("/research/trigger", req)
+        self.assertEqual(plan["guardrail"]["status"], "PASSED")
+        self.assertIn("O_RDONLY", plan["c_code"])
+        check = {"artifact_kind": "c_probe", "trigger_id": plan["trigger_id"]}
+        with patch("shutil.which", return_value=None):
+            result = self.api("/research/verify", check)
+        self.assertEqual(result["syntax_check"], "skipped_no_compiler")
+        self.assertFalse(result["executed"])
+        self.api("/research/verify", dict(check, code="input"), 422)
+        self.api("/research/verify", dict(trigger_id=plan["trigger_id"], cve_id=self.req["cve_id"]), 404)
+        for mode in ("policy_test", "dry-run"):
+            preview = self.api("/research/trigger", dict(req, mode=mode))
+            self.api("/research/verify", dict(check, trigger_id=preview["trigger_id"]), 422)
+        self.assertEqual(len(list(self.root.rglob("diag_trigger.c"))), 1)
+        self.assertEqual(self.api("/research/metrics")["plans"], 0)

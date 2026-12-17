@@ -28,10 +28,11 @@ def generate(row, mode="rules", prompt="", max_iterations=2, *, profile=None, cl
     if profile:
         hypothesis = profile["hypothesis"]
     if remote:
-        payload = {"component":row["component"], "has_tag":tagged,
-                   "document_topic":row["fs_relevance"]["label"],"priority":row["tier"]}
         if profile:
             payload = profile["request"].copy()
+        else:
+            payload = {"component":row["component"], "has_tag":tagged,
+                       "document_topic":row["fs_relevance"]["label"],"priority":row["tier"]}
         if prompt:
             payload["review_preference"] = "regression" if "регресс" in prompt.lower() else "history"
         for _ in range(max_iterations):

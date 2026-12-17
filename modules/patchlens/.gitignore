@@ -42,6 +42,13 @@ htmlcov/
 node_modules/
 # Runtime data, journals, Android dumps and device files
 runtime/
+runtime/research/
+/_verify_research/
+scenario.json
+diag_trigger.c
+probe.json
+research_metrics.json
+comparison.json
 artifacts/
 results/
 logs/

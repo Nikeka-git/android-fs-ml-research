@@ -82,6 +82,10 @@ class Store:
     generate_plan = staticmethod(generate)
     evaluate_plan = staticmethod(verify)
 
+    def plan_event_fields(self, plan):
+        """Additional journal fields for specialized stores only."""
+        return {}
+
     def create(self, aid, cve, mode, prompt="", max_iterations=2):
         """Generate a checklist and retain the decision, never unsolicited code."""
         with self.lock:
@@ -95,7 +99,7 @@ class Store:
         save(folder/"context.json", {"context": ctx, "row": {"cve": cve, "filesystems": row["filesystems"]}})
         if gate["status"] != "PASSED":
             save(folder/"proposal.blocked.txt", "\n".join(gate["violations"]))
-        self.record("plan", ctx, cve_id=cve, guardrail_status=gate["status"],
+        self.record("plan", ctx, **self.plan_event_fields(plan), cve_id=cve, guardrail_status=gate["status"],
                     violations=gate["violations"], scenario_sha256=gate["sha256"], iterations=plan["iterations"], attempts=plan["attempts"], **{k: plan[k] for k in (
                         "model","trigger_id","generation_sec","source","requested_mode","seed","temperature")})
         return plan

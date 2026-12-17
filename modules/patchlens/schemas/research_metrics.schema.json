@@ -472,6 +472,80 @@
         "macro_f1",
         "reason"
       ]
+    },
+    "schema_version": {
+      "const": "3.2"
+    },
+    "contour": {
+      "const": "research_diploma_core"
+    },
+    "processed_cves": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "generated_triggers": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "guardrail_passed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "guardrail_blocked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fallback_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "policy_test_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "iterations": {
+      "type": "object",
+      "properties": {
+        "mean": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 3
+        },
+        "max_allowed": {
+          "const": 3
+        },
+        "total_llm_calls": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "mean",
+        "max_allowed",
+        "total_llm_calls"
+      ],
+      "additionalProperties": false
+    },
+    "by_trigger_class": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "ext4_log",
+          "f2fs_log",
+          "erofs_log",
+          "volume_records",
+          "kernel_log",
+          "generic_log",
+          "legacy"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
     }
   },
   "required": [
@@ -495,6 +569,16 @@
     "by_source",
     "by_mode",
     "ml",
-    "reference_asb"
+    "reference_asb",
+    "schema_version",
+    "contour",
+    "processed_cves",
+    "generated_triggers",
+    "guardrail_passed",
+    "guardrail_blocked",
+    "fallback_count",
+    "policy_test_count",
+    "iterations",
+    "by_trigger_class"
   ]
 }

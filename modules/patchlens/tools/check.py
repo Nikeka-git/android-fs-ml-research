@@ -58,7 +58,7 @@ def main():
         res = unittest.TextTestRunner(verbosity=2).run(suite)
         skipped = [test.id() for test, _ in res.skipped]
         expected = [] if (ROOT / "data/asb.json").exists() else ["test_audit.CoreTests.test_historical"]
-        if not res.wasSuccessful() or skipped != expected or res.testsRun < 49:
+        if not res.wasSuccessful() or skipped != expected or res.testsRun < 84:
             raise SystemExit("A test failed, was unexpectedly skipped, or disappeared")
         directory = Path(td) / "sample"
         run(directory, local_llm=False)
@@ -73,7 +73,21 @@ def main():
         Draft202012Validator(spec).validate(summary)
         if summary["assertions_passed"] != summary["assertions"] or not summary["assertions"]:
             raise RuntimeError("At least one parser assertion failed")
-        print("All four schemas checked against generated samples.")
+        from asb_audit.core import analyze
+        from asb_audit.workflow import Store
+        from research_trigger_engine.store import ResearchStore
+        from datetime import date
+        raw = (ROOT / "data/demo.json").read_bytes()
+        report = analyze(raw, date(2026, 12, 17))
+        aid = Store(Path(td) / "public").register(report, raw)
+        preview = ResearchStore(Path(td) / "previews")
+        preview.bind(report)
+        for mode in ("policy_test", "dry-run"):
+            preview.create(aid, report["rows"][0]["cve"], mode)
+        if validate(preview.root) != 5:
+            raise RuntimeError("Incomplete preview sample")
+        Draft202012Validator(spec).validate(preview.metrics())
+        print("All schemas checked against generated samples.")
 
 
 if __name__ == "__main__":
