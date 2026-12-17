@@ -26,6 +26,9 @@
 
 ## Начните здесь
 
+- [`modules/patchlens/`](modules/patchlens/README.md) — основной стенд Defensive-Only и ядро ВКР для аудита ASB, оценки ML и статической проверки диагностических проб.
+- [`modules/android-poc-research/`](modules/android-poc-research/README.md) — архив ранних исследовательских материалов.
+
 | Хочу… | Куда перейти |
 |---|---|
 | **Понять тему и текущее состояние** | [Цель и границы](docs/project-scope.md) → [архитектура](docs/architecture.md) |
