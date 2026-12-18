@@ -198,6 +198,104 @@ class RealMLEvaluation(unittest.TestCase):
         self.assertEqual(stripped["path_hints"], ["fs/"])
         self.assertEqual(regex_baseline(stripped), "unknown")
 
+    def test_directory_cards_and_quarantine_before_split(self):
+        self.write_csv(examples(1))
+        cards = []
+        for record in examples():
+            cards.append({"cve_id": record["cve_id"], "verified": True,
+                          "description": record["description"], "fs_relevance": record["fs_type"],
+                          "asb_date": record["date"], "cwe": "CWE-20"})
+        rejected = [
+            dict(cards[0], cve_id=f"CVE-2099-100{i}", **fields)
+            for i, fields in enumerate(({"verified": False}, {"status": "unverified_placeholder"},
+                                        {"verified": 1}, {"verified": "true"}, {"verified": None}))
+        ]
+        del rejected[-1]["verified"]
+        folder = self.root / "annotations"
+        folder.mkdir()
+        (folder / "one.json").write_text(json.dumps(cards[0]), encoding="utf8")
+        (folder / "more.json").write_text(json.dumps(cards[1:] + rejected), encoding="utf8")
+        rows, stats = load_dataset(self.registry, folder)
+        self.assertEqual((len(rows), stats["skipped_unverified"]), (40, 5))
+        self.assertEqual(rows[1]["date"], cards[1]["asb_date"])
+        self.assertEqual(rows[1]["cwe_class_guess"], "CWE-20")
+        for force in (True, False):
+            report = run(self.out, self.registry, folder, stratified=force)
+            self.assertEqual(report["split_strategy"], "stratified" if force else "chronological")
+            self.assertEqual(set(report["train_ids"] + report["test_ids"]), {c["cve_id"] for c in cards})
+            self.assertEqual(report["skipped_unverified"], 5)
+            self.assertIn("skipped_unverified", (self.out / "real_ml_eval.md").read_text(encoding="utf8"))
+
+    def test_quarantine_dominates_duplicate_and_legacy_registry(self):
+        self.write_csv(examples())
+        example = examples()[0]
+        self.notes.write_text(json.dumps([dict(example, verified=True), dict(example, verified=False)]),
+                              encoding="utf8")
+        rows, stats = load_dataset(self.registry, self.notes)
+        self.assertEqual(rows, [])
+        self.assertEqual(stats["skipped_unverified"], 2)
+        self.notes.write_text(json.dumps([example]), encoding="utf8")
+        self.assertEqual(load_dataset(self.registry, self.notes, require_verified=True)[0], [])
+        self.assertEqual(len(load_dataset(self.registry, self.notes)[0]), 40)
+
+    def test_offline_nvd_status_and_notes(self):
+        from scripts.verify_nvd_batch import parse_nvd_payload
+        from scripts.apply_verification import update_card
+
+        cid = "CVE-2099-1000"
+        for status in ("Rejected", "Deferred", "Analyzed", "Undergoing Analysis"):
+            payload = {"vulnerabilities": [{"cve": {"id": cid, "vulnStatus": status}}]}
+            row = parse_nvd_payload(cid, payload)
+            self.assertEqual(row["vuln_status"], status)
+            self.assertIn(status, row["notes"])
+            self.assertEqual(row["verified"], status != "Rejected")
+            updated = update_card({"cve_id": cid}, {cid: row}, {})
+            self.assertIn(status, updated["notes"])
+            self.assertEqual(updated["verified"], status != "Rejected")
+        self.assertFalse(parse_nvd_payload(cid, {})["verified"])
+
+    def test_untouched_card_and_forced_quarantine(self):
+        from scripts.apply_verification import update_card
+
+        card = {"cve_id": "CVE-2099-1000", "verified": True, "notes": "closed-source"}
+        self.assertEqual(update_card(card, {}, {}), card)
+        card["verified"] = False
+        quarantined = update_card(card, {}, {})
+        self.assertEqual(quarantined["status"], "unverified_placeholder")
+        self.assertIs(quarantined["generation_eligible"], False)
+        self.assertNotIn("status", card)
+
+    def test_card_schema_enforces_quarantine(self):
+        from jsonschema import ValidationError
+        from tools.check import check_cards
+
+        card = dict(cve_id="CVE-2099-1000", verified=False, asb_date="unknown", component="Kernel",
+                    subcomponent="Network", severity="unknown", cvss=None, cwe="unknown",
+                    kernel_branch="unknown", description="example", path_hints=[], patch_ref="unknown",
+                    fs_relevance="other", fs_label_source="manual", trigger_class="generic_fs_probe",
+                    race_capable=False, vulnerability_class="unknown", exploitability_constraints=[],
+                    status="unverified_placeholder", failure_reason=[], expected_signals=[],
+                    generation_eligible=False, notes="")
+        folder = self.root / "cards"
+        folder.mkdir()
+        path = folder / "card.json"
+        path.write_text(json.dumps(card), encoding="utf8")
+        check_cards(folder, self.root)
+        for change in ({"generation_eligible": True}, {"status": "UNKNOWN"}, {"extra": "invalid"}):
+            path.write_text(json.dumps({**card, **change}), encoding="utf8")
+            with self.assertRaises(ValidationError):
+                check_cards(folder, self.root)
+
+    def test_annotation_git_policy(self):
+        from tools.check_git import allowed, inspect
+
+        prefix = "modules/patchlens/data/annotations/"
+        self.assertTrue(allowed(prefix + "cards.json"))
+        for name in ("asb.json", "x.real.json", "nested/a.json", "a.py", "nvd_verification_dump.json"):
+            self.assertFalse(allowed(prefix + name))
+        with patch("tools.check_git.git", side_effect=[b"40", b"unit" + b"@example.org"]):
+            self.assertIn("email", inspect(prefix + "cards.json", "100644", "unused"))
+
     def test_shortfall_skips_training(self):
         self.write_csv(examples()[:-1])
         with patch("experiments.eval_real_ml.train_head") as fit:

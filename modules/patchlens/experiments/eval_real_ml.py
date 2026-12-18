@@ -1,6 +1,8 @@
 """Offline evaluation of softmax_v3 on explicitly annotated CVEs.
 
---extra-json accepts a CVE-keyed object or a list of records with cve_id.
+--extra-json accepts one card, a CVE map, a list or a directory of JSON cards.
+Directories, *.real.json and records with card markers require verified=true.
+Legacy standalone labels and registry-only fixtures remain supported.
 Use label (ext4, F2FS, EROFS, vold or other) and optional context fields.
 A registry fs_type of unknown never implies other. Sources are metadata only.
 """
@@ -29,7 +31,13 @@ CANONICAL = {label.lower(): label for label in LABELS}
 def _annotations(path):
     if path is None:
         return []
-    data = json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=_unique)
+    path = Path(path)
+    if path.is_dir():
+        return [row for child in sorted(path.glob("*.json")) if child.is_file()
+                for row in _annotations(child)]
+    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique)
+    if isinstance(data, dict) and "cve_id" in data:
+        return [data]
     if isinstance(data, dict):
         rows = []
         for cid, item in data.items():
@@ -42,8 +50,20 @@ def _annotations(path):
     raise ValueError("Ожидается JSON-объект по CVE или массив записей с cve_id.")
 
 
+def _annotation_hash(path):
+    """Hash a single file as before, or an ordered manifest of names and hashes."""
+    if path is None:
+        return None
+    path = Path(path)
+    if not path.is_dir():
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest = [(p.name, hashlib.sha256(p.read_bytes()).hexdigest())
+                for p in sorted(path.glob("*.json")) if p.is_file()]
+    return hashlib.sha256(json.dumps(manifest, separators=(",", ":")).encode()).hexdigest()
+
+
 def _labels(row):
-    values = [row.get("label"), row.get("fs_type")]
+    values = [row.get("label"), row.get("fs_type"), row.get("fs_relevance")]
     tags = row.get("filesystems", [])
     values.extend(tags if isinstance(tags, list) else [tags])
     return {
@@ -86,6 +106,11 @@ def _normalize(cid, records):
     fields = {}
     for record in records:
         labels.update(_labels(record))
+        record = dict(record)
+        if record.get("asb_date") not in (None, "", "unknown"):
+            record.setdefault("date", record["asb_date"])
+        if record.get("cwe"):
+            record.setdefault("cwe_class_guess", record["cwe"])
         context = record.get("context", {})
         if not isinstance(context, dict):
             raise TypeError(f"{cid} — неверное поле context.")
@@ -123,19 +148,36 @@ def _normalize(cid, records):
     return row if _words(row) else None
 
 
-def load_dataset(registry=REGISTRY, extra_json=None):
+def load_dataset(registry=REGISTRY, extra_json=None, *, require_verified=False):
     """Merge explicit annotations by ID before filtering conflicting or missing labels."""
     with Path(registry).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         if "cve_id" not in (reader.fieldnames or []):
             raise ValueError("В CSV отсутствует столбец cve_id.")
         records = list(reader)
+    notes = _annotations(extra_json)
+    markers = {"verified", "status", "asb_date", "fs_relevance", "fs_label_source", "generation_eligible"}
+    path = Path(extra_json) if extra_json else None
+    strict = (require_verified
+              or (path is not None and (path.is_dir() or path.name.lower().endswith(".real.json")))
+              or any(markers.intersection(r) for r in notes))
     groups = defaultdict(list)
-    for record in records + _annotations(extra_json):
+    quarantined = set()
+    skipped = 0
+    # CSV is provenance only in card mode. It cannot supply training labels or text.
+    for record in (notes if strict else records + notes):
         cid = str(record.get("cve_id", "")).strip().upper()
         if not CVE.fullmatch(cid):
             raise ValueError("Неверный cve_id в реестре или аннотациях.")
+        # A rejected card cannot re-enter through a duplicate annotation or a CSV label.
+        if (record.get("status") == "unverified_placeholder"
+                or ((strict or "verified" in record) and record.get("verified") is not True)):
+            quarantined.add(cid)
+            skipped += 1
+            continue
         groups[cid].append(record)
+    for cid in quarantined:
+        skipped += len(groups.pop(cid, []))
     rows = []
     for cid in sorted(groups):
         row = _normalize(cid, groups[cid])
@@ -143,6 +185,8 @@ def load_dataset(registry=REGISTRY, extra_json=None):
             rows.append(row)
     return rows, {
         "registry_rows": len(records),
+        "verification_mode": "verified_only" if strict else "legacy",
+        "skipped_unverified": skipped,
         "unique_cves": len(groups),
         "skipped_unlabeled": len(groups) - len(rows),
     }
@@ -190,7 +234,7 @@ def _check_split(train, test):
             raise ValueError("Совпадение полных наборов word:* между train и test.")
 
 
-def split_dataset(rows, seed=SEED, *, min_test_per_class=2):
+def split_dataset(rows, seed=SEED, *, min_test_per_class=2, stratified=False):
     """Prefer one global time boundary. Keep tied dates together when possible."""
     if min_test_per_class not in (1, 2):
         raise ValueError("Минимум тестовых примеров на класс должен быть 1 или 2.")
@@ -216,7 +260,7 @@ def split_dataset(rows, seed=SEED, *, min_test_per_class=2):
             and 0.25 <= (len(ordered) - i) / len(ordered) <= 0.30
         ):
             cuts.append(i)
-    if cuts:
+    if cuts and not stratified:
         cut = min(cuts, key=lambda i: abs(i - len(ordered) * 0.725))
         train, test = ordered[:cut], ordered[cut:]
         strategy = "chronological"
@@ -285,7 +329,9 @@ def _fit(rows):
 
 
 def _experiment(rows, report):
-    train, test, strategy = split_dataset(rows, min_test_per_class=report["min_test_per_class"])
+    train, test, strategy = split_dataset(
+        rows, min_test_per_class=report["min_test_per_class"], stratified=report["force_stratified"]
+    )
     stripped_test = [ablation_names_removed(r) for r in test]
     original, features = _fit(train)
     ablated, reduced_features = _fit([ablation_names_removed(r) for r in train])
@@ -327,9 +373,16 @@ def _markdown(report):
         "",
         (
             f"Статус **{report['status']}**. В CSV {report['registry_rows']} строк. "
-            f"После объединения с аннотациями получено {report['unique_cves']} уникальных CVE. "
+            + ("В строгом режиме CSV служит только для учёта источника. "
+               if report["verification_mode"] == "verified_only" else "")
+            + f"Режим верификации — {report['verification_mode']}. "
+            f"Исключено при проверке (skipped_unverified) — {report['skipped_unverified']}. "
+            f"После фильтра получено {report['unique_cves']} уникальных CVE. "
             f"Из-за отсутствия текста или однозначного класса исключено {report['skipped_unlabeled']}."
         ),
+        "",
+        ("Запрошена стратификация." if report["force_stratified"] else
+         f"Приоритет хронологии, минимум тестовых CVE на класс — {report['min_test_per_class']}."),
         "",
         f"SHA-256 нормализованной выборки — «{report['dataset_sha256']}».",
         "",
@@ -419,9 +472,10 @@ def _markdown(report):
     return "\n".join(lines) + "\n"
 
 
-def run(out, registry=REGISTRY, extra_json=None, *, min_test_per_class=2):
+def run(out, registry=REGISTRY, extra_json=None, *, min_test_per_class=2,
+        stratified=False, require_verified=False):
     """Train in memory only and write the same two reports for all support levels."""
-    rows, stats = load_dataset(registry, extra_json)
+    rows, stats = load_dataset(registry, extra_json, require_verified=require_verified)
     canonical = json.dumps(rows, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
     distribution = _counts(rows)
     missing = {label: max(0, MIN_SUPPORT - n) for label, n in distribution.items()}
@@ -429,9 +483,8 @@ def run(out, registry=REGISTRY, extra_json=None, *, min_test_per_class=2):
         **stats,
         "dataset_sha256": hashlib.sha256(canonical).hexdigest(),
         "registry_sha256": hashlib.sha256(Path(registry).read_bytes()).hexdigest(),
-        "annotations_sha256": hashlib.sha256(Path(extra_json).read_bytes()).hexdigest()
-        if extra_json
-        else None,
+        "annotations_sha256": _annotation_hash(extra_json),
+        "force_stratified": stratified,
         "algorithm": "softmax_v3",
         "seed": SEED,
         "class_distribution": distribution,
@@ -466,6 +519,10 @@ def main():
     parser.add_argument("--registry", type=Path, default=REGISTRY)
     parser.add_argument("--extra-json", type=Path)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--require-verified", action="store_true",
+                        help="Требовать verified=true даже для одиночного legacy-файла.")
+    parser.add_argument("--stratified", action="store_true",
+                        help="Использовать стратификацию независимо от дат.")
     parser.add_argument(
         "--min-test-per-class", type=int, choices=(1, 2), default=2,
         help="Минимум тестовых CVE каждого класса для хронологического разбиения (по умолчанию 2).",

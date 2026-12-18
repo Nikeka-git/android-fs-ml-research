@@ -178,6 +178,47 @@ class ProbeStoreAndSynthesisTests(unittest.TestCase):
         self.assertEqual(result["syntax_check"], "skipped_no_compiler")
         self.assertFalse(result["executed"])
 
+    def test_cve_vold_metadata_only_and_fallback(self):
+        cid = self.rows[-1]["cve"]
+        self.assertEqual(self.rows[-1]["research_route"]["fs_relevance"], "vold")
+        self._start_mock_qwen((404, ""), (200, TEMPLATES["vold_mount_policy_probe"]))
+        for mode in ("rules", "dry-run", "llm", "hybrid"):
+            plan = self.store.create_probe(mode, aid=self.aid, cve=cid, max_iterations=1)
+            self.assertEqual(plan["status"], "PASSED")
+            if mode in ("llm", "hybrid"):
+                self.assertEqual(plan["source"], "fallback")
+            for needle in ("alarm(10)", "O_NOFOLLOW", "fstat(", "fstatfs(", "close("):
+                self.assertIn(needle, plan["c_code"])
+            for needle in ("fork(", "execve(", "waitpid("):
+                self.assertNotIn(needle, plan["c_code"])
+
+    def test_vold_only_boolean_true_selects_process_fixture(self):
+        from research_trigger_engine.llm_client import synthesize_scenario
+
+        for flag in (True, False, None, "true", 1):
+            route = {"trigger_class": "volume_records", "race_capable": flag}
+            result = synthesize_scenario({}, route, artifact_kind="c_probe")
+            self.assertEqual(result["status"], "PASSED")
+            self.assertEqual("fork()" in result["c_code"], flag is True)
+
+    def test_non_vfs_and_race_route_schema_roundtrip(self):
+        from experiments.validate_artifacts import validate
+
+        raw = (ROOT / "data/demo.json").read_bytes()
+        report = analyze(raw, date(2026, 12, 17))
+        row = report["rows"][-1]
+        row.update(component="Kernel", subcomponent="Network", fs_relevance={"prediction": "other"},
+                   race_capable=True)
+        aid = self.public.register(report, raw)
+        self.store.bind(report)
+        plan = self.store.create(aid, row["cve"], "rules")
+        self.assertEqual(plan["route"]["trigger_class"], "generic_fs_probe")
+        self.assertTrue(plan["route"]["race_capable"])
+        self.assertEqual(self.store.metrics()["by_trigger_class"], {"generic_fs_probe": 1})
+        probe = self.store.create_probe("rules", aid=aid, cve=row["cve"])
+        self.assertEqual(probe["trigger_class"], "generic_fs_probe")
+        self.assertGreater(validate(self.store.root), 0)
+
     def test_real_c99_synthesis_with_sanitized_retry(self):
         bad_c = (
             '#include <sys/socket.h>\n#include <unistd.h>\n'

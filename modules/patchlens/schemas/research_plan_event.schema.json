@@ -189,7 +189,8 @@
         "erofs_log",
         "volume_records",
         "kernel_log",
-        "generic_log"
+        "generic_log",
+        "generic_fs_probe"
       ]
     },
     "llm_calls": {

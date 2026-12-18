@@ -539,7 +539,8 @@
           "volume_records",
           "kernel_log",
           "generic_log",
-          "legacy"
+          "legacy",
+          "generic_fs_probe"
         ]
       },
       "additionalProperties": {

@@ -145,7 +145,7 @@ def _synthesize_c_probe(row, route, template, mode, max_iterations):
     """Synthesize a read-only C99 diagnostic probe via local Qwen + C-Guardrail."""
     from .c_guardrail import check_c_guardrail
     from .code_extractor import extract_c_code
-    from .templates import TEMPLATES, policy_violation_sample, resolve_template_name
+    from .templates import TEMPLATES, VOLD_METADATA_ONLY, policy_violation_sample, resolve_template_name
 
     if type(max_iterations) is not int or not 1 <= max_iterations <= 3:
         raise ValueError("Допустимо от 1 до 3 попыток.")
@@ -154,7 +154,10 @@ def _synthesize_c_probe(row, route, template, mode, max_iterations):
 
     start = perf_counter()
     resolved = resolve_template_name(template, route)
-    baseline_code = TEMPLATES[resolved]
+    # A manually selected fixture has no CVE route. Preserve the standalone demo.
+    metadata_only = (resolved == "vold_mount_policy_probe" and route is not None
+                     and route.get("race_capable") is not True)
+    baseline_code = VOLD_METADATA_ONLY if metadata_only else TEMPLATES[resolved]
 
     if mode == "policy_test":
         sample = policy_violation_sample()
@@ -231,7 +234,7 @@ def _synthesize_c_probe(row, route, template, mode, max_iterations):
             gate["violations"] = ["EXTRACTION_FAILED"]
             continue
 
-        gate = check_c_guardrail(extracted, template_name=resolved)
+        gate = check_c_guardrail(extracted, template_name=resolved, allow_process_example=False)
         attempts.append({
             "status": gate["status"],
             "violations": list(gate["violations"]),

@@ -64,6 +64,8 @@ def build(route):
     profile = route["profile"]
     default, hypothesis = PROFILES[profile]
     kind = route.get("trigger_class", "generic_log")
+    if kind == "generic_fs_probe":
+        kind = "generic_log"
     cases = SUITES[kind] or default
     return {"baseline": {"checks": ["regression"], "cases": cases.copy()},
             "hypothesis": hypothesis,

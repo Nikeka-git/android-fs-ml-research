@@ -253,6 +253,7 @@
         "profile",
         "confidence",
         "source",
+        "route_source",
         "fs_source",
         "fs_relevance",
         "trigger_class",
@@ -309,13 +310,53 @@
             "erofs_log",
             "volume_records",
             "kernel_log",
-            "generic_log"
+            "generic_log",
+            "generic_fs_probe"
           ]
         },
         "race_capable": {
-          "const": false
+          "type": "boolean"
+        },
+        "route_source": {
+          "enum": [
+            "explicit",
+            "ml",
+            "abstain"
+          ]
         }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "fs_source": {
+              "const": "explicit"
+            },
+            "route_source": {
+              "const": "explicit"
+            }
+          }
+        },
+        {
+          "properties": {
+            "fs_source": {
+              "const": "ml"
+            },
+            "route_source": {
+              "const": "ml"
+            }
+          }
+        },
+        {
+          "properties": {
+            "fs_source": {
+              "const": "abstain"
+            },
+            "route_source": {
+              "const": "abstain"
+            }
+          }
+        }
+      ]
     },
     "reason": {
       "type": "string"

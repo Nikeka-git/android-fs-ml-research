@@ -1,6 +1,27 @@
 """Read-only C99 diagnostic probe templates for Android filesystems (Defensive-Only)."""
 from types import MappingProxyType
 
+# A second implementation of the same profile, not a seventh metrics class.
+VOLD_METADATA_ONLY = """#define _GNU_SOURCE 1
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/vfs.h>
+#include <unistd.h>
+
+#define AUDIT_TARGET "/data/local/tmp/audit/vold_mount_check"
+#define MAX_ITERS 1
+
+int main(void) {
+    alarm(10);
+    int fd = open(AUDIT_TARGET, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return 1;
+    struct stat meta;
+    struct statfs fs;
+    int failed = fstat(fd, &meta) != 0 || fstatfs(fd, &fs) != 0;
+    return close(fd) != 0 || failed;
+}
+"""
+
 TEMPLATES = MappingProxyType({
     "ext4_journal_metadata_probe": """#define _GNU_SOURCE 1
 #include <fcntl.h>

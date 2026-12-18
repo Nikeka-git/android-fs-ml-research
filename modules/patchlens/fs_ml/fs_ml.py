@@ -12,7 +12,7 @@ MODEL = ROOT / "models/fs.json"
 SEED = 42
 LABELS = ["ext4", "F2FS", "EROFS", "vold", "other"]
 TIERS = ["P1", "P2", "P3"]
-WORDS = set("ext4 f2fs erofs vold race uaf oob slab ioctl mount parser".split())
+WORDS = set("ext4 f2fs erofs vold race toctou concurrent uaf oob slab ioctl mount parser".split())
 FIELDS = {"description", "path_hints", "kernel_branch", "cwe_class_guess"}
 
 

@@ -43,6 +43,37 @@ class RouterTests(unittest.TestCase):
         row = dict(self.rows[-1], component="System", fs_relevance={"prediction": "other"})
         self.assertEqual(route_cve(row)["trigger_class"], "generic_log")
 
+    def test_non_vfs_route_and_internal_suite(self):
+        for hints in ({"subcomponent": "Network"}, {"subcomponent": "Bluetooth"},
+                      {"subcomponent": "Media"}, {"path_hints": ["net/core/example.c"]},
+                      {"features": {"path_hints": ["drivers/media/example.c"]}}):
+            row = dict(cve="CVE-2099-1000", component="Kernel components",
+                       fs_relevance={"prediction": "other"}, **hints)
+            route = route_cve(row)
+            self.assertEqual(route["route_source"], "ml")
+            self.assertEqual(route["fs_source"], route["route_source"])
+            self.assertEqual(route["trigger_class"], "generic_fs_probe")
+            self.assertEqual(build(route)["request"]["suite"], "generic_log")
+        row = dict(cve_id="CVE-2099-1001", component="Kernel", fs_relevance="other",
+                   path_hints=["fs/proc/example.c"])
+        self.assertEqual(route_cve(row)["trigger_class"], "kernel_log")
+        self.assertEqual(route_cve(row)["route_source"], "explicit")
+        self.assertEqual(route_cve({"cve": row["cve_id"]})["route_source"], "abstain")
+
+    def test_race_metadata_and_explicit_override(self):
+        row = dict(cve_id="CVE-2099-1001", fs_relevance="vold", description="trace")
+        self.assertFalse(route_cve(row)["race_capable"])
+        for text in ("Race condition", "TOCTOU", "concurrent"):
+            row["description"] = text
+            self.assertTrue(route_cve(row)["race_capable"])
+            self.assertFalse(route_cve(dict(row, race_capable=False))["race_capable"])
+        self.assertTrue(route_cve(dict(row, description="", race_capable=True))["race_capable"])
+        for word in ("toctou", "concurrent", "race"):
+            hints = {self.rows[-1]["cve"]: {"description": word}}
+            rows = analyze((ROOT / "data/demo.json").read_bytes(), date(2026, 12, 17), hints=hints)["rows"]
+            self.assertTrue(route_cve(rows[-1])["race_capable"])
+            self.assertEqual(rows[-1]["score"], self.rows[-1]["score"])
+
     def test_prompt_redaction(self):
         row = self.rows[0]
         msg = build_messages(row, dict(route_cve(row), path_hints=["PRIVATE"]), ["PRIVATE", "UNKNOWN_CODE"])

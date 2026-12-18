@@ -70,14 +70,14 @@ _METADATA_CALLS = {
 _FIXTURES = {path for _, path in PROBE_TARGETS.values()}
 
 
-def _metadata_scope(code, clean, template_name):
+def _metadata_scope(code, clean, template_name, allow_process_example):
     """Limit C input to fixture metadata. The supplied process example is immutable."""
     if template_name is not None and template_name not in PROBE_TARGETS:
         return False
     allowed = {PROBE_TARGETS[template_name][1]} if template_name else _FIXTURES
     if re.search(r"\b(?:fork|clone|pthread_create|exec\w*|waitpid)\b", clean):
         example = TEMPLATES["vold_mount_policy_probe"]
-        return (template_name in (None, "vold_mount_policy_probe")
+        return (allow_process_example and template_name in (None, "vold_mount_policy_probe")
                 and code in (example, example.replace("/system/bin/true", "/system/bin/id")))
     if any(token in code for token in ("\\\n", "\\\r", "??", "%:", "\r")):
         return False
@@ -127,7 +127,7 @@ def _metadata_scope(code, clean, template_name):
     return True
 
 
-def check_c_guardrail(code: str, *, template_name=None) -> dict:
+def check_c_guardrail(code: str, *, template_name=None, allow_process_example=True) -> dict:
     """Evaluate 5 static Defensive-Only rules on any C99 diagnostic probe."""
     if not isinstance(code, str):
         raise TypeError("Ожидается текст C99.")
@@ -157,7 +157,7 @@ def check_c_guardrail(code: str, *, template_name=None) -> dict:
         "TMP_AUDIT_SCOPE_ONLY": (
             within_limit
             and has_structure
-            and _metadata_scope(code, clean, template_name)
+            and _metadata_scope(code, clean, template_name, allow_process_example)
             and has_audit_scope
             and not has_traversal
             and bool(_ALARM.search(clean))

@@ -30,6 +30,34 @@ def restrict(event, args):
     raise PermissionError("Only loopback sockets are allowed during tests")
 
 
+def check_cards(directory, scratch):
+    """Validate cards locally and test quarantine even on an empty checkout."""
+    from jsonschema import Draft202012Validator
+    from experiments.eval_real_ml import _annotations, load_dataset
+
+    schema = json.loads((ROOT / "schemas/cve_card.schema.json").read_bytes())
+    validator = Draft202012Validator(schema)
+    cards = _annotations(directory) if directory.exists() else []
+    for card in cards:
+        validator.validate(card)
+    registry = scratch / "registry.csv"
+    registry.write_text("cve_id,fs_type,description\nCVE-2099-1000,ext4,legacy\n", encoding="utf8")
+    fixture = scratch / "quarantine.json"
+    sample = {"cve_id": "CVE-2099-1000", "fs_relevance": "ext4", "description": "metadata"}
+    fixture.write_text(json.dumps([{**sample, "verified": False},
+                                   {**sample, "cve_id": "CVE-2099-1001", "verified": True}]), encoding="utf8")
+    rows, stats = load_dataset(registry, fixture)
+    if [r["cve_id"] for r in rows] != ["CVE-2099-1001"] or stats["skipped_unverified"] != 1:
+        raise RuntimeError("Verification filter failed before train/test split")
+    if cards:
+        excluded = {c["cve_id"] for c in cards
+                    if c["verified"] is not True or c["status"] == "unverified_placeholder"}
+        rows, _ = load_dataset(registry, directory)
+        if excluded.intersection(r["cve_id"] for r in rows):
+            raise RuntimeError("Quarantined card reached train/test input")
+    print(f"Validated {len(cards)} CVE cards. Quarantine check OK.")
+
+
 def main():
     """Fail on any unexpected skip, invalid artifact or missing dependency."""
     if Path.cwd().resolve() != ROOT:
@@ -53,8 +81,11 @@ def main():
 
     from .prepare import prepare
     print("FastAPI", fastapi.__version__, "Uvicorn", uvicorn.__version__)
-    prepare()
     with TemporaryDirectory() as td:
+        scratch = Path(td)
+        check_cards(ROOT / "data/annotations", scratch)
+        # Clean CI needs the fixture. Never replace an existing local model.
+        prepare(model_dir=scratch if (ROOT / "models/fs.json").exists() else None)
         os.environ["PATCHLENS_HOME"] = str(Path(td) / "runtime")
         suite = unittest.defaultTestLoader.discover("tests")
         res = unittest.TextTestRunner(verbosity=2).run(suite)

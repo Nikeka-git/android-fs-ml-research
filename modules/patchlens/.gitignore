@@ -96,6 +96,10 @@ adbkey*
 /models/*
 !/models/README.md
 /data/*
+!/data/annotations/
+/data/annotations/*
+!/data/annotations/*.json
+nvd_verification_dump.json
 !/data/demo.json
 !/data/context.demo.json
 !/data/bundle.demo.json

@@ -46,7 +46,12 @@ def allowed(path):
     if p.parts[0] in {"models", "reports", "screenshots"}:
         return len(p.parts) == 2 and p.name == "README.md"
     if p.parts[0] == "data":
-        return len(p.parts) == 2 and p.name in DATA
+        if len(p.parts) == 2:
+            return p.name in DATA
+        if len(p.parts) != 3 or p.parts[1] != "annotations" or p.suffix != ".json":
+            return False
+    if p.as_posix() in {"patches/cve_fixes.json", "patches/unverified_cves.txt"}:
+        return True
     if set(low.split("/")) & DENY_DIRS:
         return False
     if p.name == ".gitignore" and len(p.parts) == 1:
@@ -54,6 +59,8 @@ def allowed(path):
     if re.search(r"(?i)(?:^|/)(?:\.|credentials|secrets?|local[._-]|token|id_rsa|id_ed25519|adbkey|dmesg|logcat|bugreport|tombstone|audit_trail\.json|verification_results|asb\.json|.*\.real\.json)", low):
         return False
     if p.suffix == ".json":
+        if p.parts[:2] == ("data", "annotations"):
+            return p.name.lower() != "nvd_verification_dump.json"
         return low == "module.json" or (p.parts[0] == "schemas" and low.endswith(".schema.json"))
     return p.suffix in {".py", ".md", ".html", ".toml"} or low in {
         "requirements.txt", "requirements-ci.txt"}
