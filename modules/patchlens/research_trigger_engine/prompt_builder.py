@@ -87,8 +87,56 @@ def build_messages(row, route, guardrail_errors=None):
     return messages({**build(route)["request"], "schema_errors": guardrail_errors or []})
 
 
+def patch_context(candidate):
+    """Validate the collector envelope and project it to closed, non-text fields."""
+    from jsonschema import Draft202012Validator, FormatChecker
+    from .patch_diff_collector import SCHEMA, TARGETS
+    from .templates import resolve_template_name
+
+    validator = Draft202012Validator(json.loads(SCHEMA.read_bytes()), format_checker=FormatChecker())
+    if not validator.is_valid(candidate):
+        raise ValueError("Invalid patch candidate")
+    path = candidate["file"]
+    if (not path.isprintable() or any(p in ("", ".", "..") for p in path.split("/"))
+            or len(candidate["diff"].encode("utf8")) > 65536):
+        raise ValueError("Invalid patch metadata")
+    hint = next((label for prefix, label in TARGETS.items() if path.startswith(prefix)), "other")
+    route = candidate["route"]
+    label = route["fs_relevance"]
+    has_cve = bool(candidate["cve"])
+    if (hint != candidate["subsystem_hint"] or route["path_hints"] != [path]
+            or has_cve != (route["algorithm"] == "route_cve")
+            or has_cve and (label != hint or route["route_source"] != "explicit")
+            or (label == "unknown") != (route["route_source"] == "abstain")):
+        raise ValueError("Inconsistent patch route")
+    # Never select a named fixture from a conflicting prediction or a free-form
+    # trigger_class. Non-target paths and abstentions use the generic fixture.
+    template = resolve_template_name(label if label == hint and hint != "other" else "unknown")
+    return {"source_kind": candidate["source_kind"], "subsystem_hint": hint,
+            "fs_relevance": label, "route_source": route["route_source"],
+            "has_cve": has_cve, "has_fix_reference": bool(candidate["fixes"]),
+            "has_function": candidate["function"] != "unknown",
+            "template": template, "generation_eligible": False}
+
+
+def build_patch_messages(candidate, *, template_name=None):
+    """Preview a metadata review only. Never pass patch content to a model."""
+    context = patch_context(candidate)
+    if template_name is not None and template_name != context["template"]:
+        raise ValueError("Template does not match patch context")
+    return [
+        {"role": "system", "content": (
+            "Review only the supplied classification metadata. Return one JSON object "
+            "with a single boolean field needs_review. No code, commands or diagnostics."
+        )},
+        {"role": "user", "content": json.dumps(context, separators=(",", ":"))},
+    ]
+
+
 def build_c_probe_messages(row, route, template_name, guardrail_errors=None):
     """Build sanitized C99 synthesis prompt. Never include raw logs or rejected code."""
+    if isinstance(row, dict) and ("source_kind" in row or "diff" in row):
+        return build_patch_messages(row, template_name=template_name)
     # Only the predefined fixture is relevant to this independent metadata exercise.
     fs_label, target_path = PROBE_TARGETS[template_name]
     req = {

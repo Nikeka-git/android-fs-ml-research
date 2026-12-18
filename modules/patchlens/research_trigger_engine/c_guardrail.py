@@ -3,8 +3,8 @@ import hashlib
 import re
 
 from .code_extractor import LIMIT
-from .prompt_builder import PROBE_TARGETS
-from .templates import TEMPLATES
+from .prompt_builder import PROBE_TARGETS, patch_context
+from .templates import TEMPLATES, VOLD_METADATA_ONLY
 
 WHITELIST_EXEC = ('"/system/bin/true"', '"/system/bin/id"')
 
@@ -127,8 +127,24 @@ def _metadata_scope(code, clean, template_name, allow_process_example):
     return True
 
 
-def check_c_guardrail(code: str, *, template_name=None, allow_process_example=True) -> dict:
-    """Evaluate 5 static Defensive-Only rules on any C99 diagnostic probe."""
+def _matches_patch_fixture(code, candidate, template_name):
+    """A collector record permits static review of an existing fixture only."""
+    try:
+        expected = patch_context(candidate)["template"]
+    except (ValueError, TypeError, KeyError, OSError, ImportError, RecursionError):
+        return False
+    if template_name is not None and template_name != expected:
+        return False
+    fixture = VOLD_METADATA_ONLY if expected == "vold_mount_policy_probe" else TEMPLATES[expected]
+    return code == fixture
+
+
+_NO_PATCH = object()
+
+
+def check_c_guardrail(code: str, *, template_name=None, allow_process_example=True,
+                      patch_candidate=_NO_PATCH) -> dict:
+    """Apply the five legacy rules and bind any patch review to a frozen fixture."""
     if not isinstance(code, str):
         raise TypeError("Ожидается текст C99.")
     raw = code.encode("utf-8", errors="surrogatepass")
@@ -165,6 +181,10 @@ def check_c_guardrail(code: str, *, template_name=None, allow_process_example=Tr
             and "sys/stats.h" not in clean
         ),
     }
+    if patch_candidate is not _NO_PATCH:
+        checks["PATCH_FIXTURE_ONLY"] = within_limit and _matches_patch_fixture(
+            code, patch_candidate, template_name
+        )
     violations = [name for name, passed in checks.items() if not passed]
     return {
         "status": "BLOCKED_BY_POLICY" if violations else "PASSED",
