@@ -1446,7 +1446,7 @@
     "cvss": 5.5,
     "cwe": "CWE-312",
     "kernel_branch": "unknown",
-    "description": "Android user storage preparation can leave directories without encryption because of a logic error involving StorageManagerService and UserManagerService.",
+    "description": "In multiple functions of StorageManagerService.java and UserManagerService.java, there is a possible way to leave user's directories unencrypted due to a logic error in the code. This could lead to local information disclosure with no additional execution privileges needed. User interaction is not needed for exploitation.Product: AndroidVersions: Android-10 Android-11 Android-12 Android-12LAndroid ID: A-224585613",
     "path_hints": [
       "services/core/java/com/android/server/StorageManagerService.java",
       "services/core/java/com/android/server/pm/UserManagerService.java"
@@ -1461,7 +1461,7 @@
     "failure_reason": [],
     "expected_signals": [],
     "generation_eligible": false,
-    "notes": "Android volume management, StorageManagerService.prepareUserStorage. ASB https://source.android.com/docs/security/bulletin/2022-07-01. https://osv.dev/vulnerability/ASB-A-224585613 confirms file paths. CVSS and CWE from https://nvd.nist.gov/vuln/detail/CVE-2022-20219. Description paraphrased.",
+    "notes": "Android volume management. StorageManagerService.prepareUserStorage prepares user storage for a volume identified by volumeUuid. ASB https://source.android.com/docs/security/bulletin/2022-07-01. https://osv.dev/vulnerability/ASB-A-224585613 confirms file paths. CVSS and CWE from https://nvd.nist.gov/vuln/detail/CVE-2022-20219. Description verbatim from NVD API 2.0 (English, snapshot 2026-12-18). Volume management rationale is confined to notes.",
     "trigger_class": "vold_mount_policy_probe"
   },
   {
@@ -1474,7 +1474,7 @@
     "cvss": 5.5,
     "cwe": "CWE-20",
     "kernel_branch": "unknown",
-    "description": "Input validation during mount mode selection in StorageManagerService can prevent package installation.",
+    "description": "In getMountModeInternal of StorageManagerService.java, there is a possible prevention of package installation due to improper input validation. This could lead to local escalation of privilege with no additional execution privileges needed. User interaction is not needed for exploitation.Product: AndroidVersions: Android-13Android ID: A-243924784",
     "path_hints": [
       "services/core/java/com/android/server/StorageManagerService.java"
     ],
@@ -1488,7 +1488,7 @@
     "failure_reason": [],
     "expected_signals": [],
     "generation_eligible": false,
-    "notes": "Android volume management, StorageManagerService.getMountModeInternal. ASB https://source.android.com/docs/security/bulletin/2022-11-01. https://osv.dev/vulnerability/ASB-A-243924784 confirms file paths. CVSS and CWE from https://nvd.nist.gov/vuln/detail/CVE-2022-20457. Description paraphrased.",
+    "notes": "Android volume management. StorageManagerService.getMountModeInternal selects the mount mode. ASB https://source.android.com/docs/security/bulletin/2022-11-01. https://osv.dev/vulnerability/ASB-A-243924784 confirms file paths. CVSS and CWE from https://nvd.nist.gov/vuln/detail/CVE-2022-20457. Description verbatim from NVD API 2.0 (English, snapshot 2026-12-18). Volume management rationale is confined to notes.",
     "trigger_class": "vold_mount_policy_probe"
   },
   {
@@ -1501,7 +1501,7 @@
     "cvss": 3.3,
     "cwe": "CWE-693",
     "kernel_branch": "unknown",
-    "description": "An omitted permission check in AppFuseBridge can expose information during file access through the proxy file descriptor service.",
+    "description": "In openFile of AppFuseBridge.java, there is a possible information disclosure due to a missing permission check. This could lead to local information disclosure with no additional execution privileges needed. User interaction is not needed for exploitation.",
     "path_hints": [
       "services/core/java/com/android/server/StorageManagerService.java",
       "services/core/java/com/android/server/storage/AppFuseBridge.java"
@@ -1516,7 +1516,7 @@
     "failure_reason": [],
     "expected_signals": [],
     "generation_eligible": false,
-    "notes": "Android volume management, StorageManagerService.openProxyFileDescriptor. ASB https://source.android.com/docs/security/bulletin/2026/2026-09-01. https://osv.dev/vulnerability/ASB-A-491748298 confirms file paths. CVSS and CWE from https://nvd.nist.gov/vuln/detail/CVE-2026-45521. Description paraphrased.",
+    "notes": "Android volume management. StorageManagerService.openProxyFileDescriptor uses AppFuseBridge with a mountId. ASB https://source.android.com/docs/security/bulletin/2026/2026-09-01. https://osv.dev/vulnerability/ASB-A-491748298 confirms file paths. CVSS and CWE from https://nvd.nist.gov/vuln/detail/CVE-2026-45521. Description verbatim from NVD API 2.0 (English, snapshot 2026-12-18). Volume management rationale is confined to notes.",
     "trigger_class": "vold_mount_policy_probe"
   }
 ]

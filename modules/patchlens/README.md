@@ -2,7 +2,7 @@
 
 [Каталог модулей](../README.md) / [Порядок работы с веткой](../../docs/patchlens/BRANCH.md) / [Архитектура](docs/architecture.md) / [Версии](CHANGELOG.md) / [Проверки](docs/verification.md)
 
-Модуль `patchlens` формирует очередь документальной проверки ASB. Балл складывается из веса компонента, давности и явной метки файловой системы. Классификатор предлагает тему ext4, F2FS, EROFS, vold или other. В [real-ml-04](README_package.md) метка vold охватывает подсистему управления томами Android, включая профильные операции StorageManagerService. При недостатке текста он возвращает unknown. Прогноз не меняет очередность.
+Модуль `patchlens` формирует очередь документальной проверки ASB. Балл складывается из веса компонента, давности и явной метки файловой системы. Классификатор предлагает тему ext4, F2FS, EROFS, vold или other. В [real-ml-05](README_package.md) метка vold охватывает подсистему управления томами Android, включая профильные операции StorageManagerService. При недостатке текста он возвращает unknown. Прогноз не меняет очередность.
 
 ## Связь с темой ВКР
 
@@ -66,12 +66,20 @@ python -m tools.check
 
 ## Офлайн-оценка на размеченных CVE
 
+**Итоговый real-ml-05.** Из 52 проверенных CVE модель классифицировала верно 12 из 14 тестовых примеров (Accuracy 0.85714, Macro-F1 0.83111). В real-ml-04 три обучающие карточки содержали пересказы. После замены их текстами NVD при удалении имён классов в тесте число верных ответов снизилось с 10 до 8, при удалении в обучении и тесте — с 10 до 7. В `fs_ml/fs_ml.py` нет разбивки CamelCase, поэтому отдельные слова пересказа могут давать другие признаки. Оба запуска каждой версии используют одно стратифицированное разбиение 38/14 с seed 42 без независимой временной проверки.
+
+Для `description` используем дословное английское значение `value` из `descriptions` при `lang="en"` в NVD API 2.0. Обоснования метки и поясняющие ссылки на код и операции с томами записываем только в `notes`. Снимок от 2026-12-18 применён к CVE-2022-20219, CVE-2022-20457 и CVE-2026-45521. Остальные 52 описания сохранены.
+
+`dataset_sha256` для real-ml-05 — `4e3b353f4ec22d41ba9d8c004d75180e842aab2f0559a01336494966b13f032e`.
+
+Для CVE-2024-20847 (SVE-2023-2389) ссылки ведут на [бюллетень Samsung](https://security.samsungmobile.com/securityUpdate.smsb?year=2024&month=04) и [запись NVD](https://nvd.nist.gov/vuln/detail/CVE-2024-20847). Открытый код исправления по этим ссылкам не подтверждён.
+
 [experiments/eval_real_ml.py](experiments/eval_real_ml.py) обучает тематический классификатор в памяти. Для запуска из `modules/patchlens/` нужны корневой реестр `../../data/exploit_registry.csv` и каталог `data/annotations/`. Поддерживаются одна карточка, массив, словарь по CVE и каталог `data/annotations/`. Для каталога, файлов `*.real.json` и карточек с полями верификации действует строгий режим. Допускаются только `verified: true` со статусом, отличным от `unverified_placeholder`. Канонические JSON-карточки можно хранить в Git после ревью. Локальные дампы и результаты исключены.
 
 У старых аннотаций без этих полей можно явно потребовать проверку флагом `--require-verified`. Для принудительной стратификации есть `--stratified`. В отчёте проверьте `verification_mode`, `skipped_unverified` и `class_shortfall`. Подробности приведены в [описании пакета](README_package.md).
 
 ~~~sh
-python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations --require-verified --out results/eval-default
+python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations --require-verified --stratified --out results/eval-stratified
 python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations --require-verified --min-test-per-class 1 --out results/eval-time
 ~~~
 
