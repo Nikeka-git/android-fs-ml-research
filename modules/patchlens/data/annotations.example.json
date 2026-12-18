@@ -1,0 +1,50 @@
+{
+  "CVE-2022-2959": {
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01",
+    "context": {
+      "description": "Kernel / Pipe / EoP / High",
+      "path_hints": [
+        "Pipe"
+      ],
+      "kernel_branch": "unknown",
+      "cwe_class_guess": "unknown"
+    },
+    "filesystems": []
+  },
+  "CVE-2022-41674": {
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01",
+    "context": {
+      "description": "Kernel components / WLAN / RCE / Critical",
+      "path_hints": [
+        "WLAN"
+      ],
+      "kernel_branch": "unknown",
+      "cwe_class_guess": "unknown"
+    },
+    "filesystems": []
+  },
+  "CVE-2022-42719": {
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01",
+    "context": {
+      "description": "Kernel / mac80211 / RCE / Critical",
+      "path_hints": [
+        "mac80211"
+      ],
+      "kernel_branch": "unknown",
+      "cwe_class_guess": "unknown"
+    },
+    "filesystems": []
+  },
+  "CVE-2022-42720": {
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01",
+    "context": {
+      "description": "Kernel / WLAN / RCE / Critical",
+      "path_hints": [
+        "WLAN"
+      ],
+      "kernel_branch": "unknown",
+      "cwe_class_guess": "unknown"
+    },
+    "filesystems": []
+  }
+}

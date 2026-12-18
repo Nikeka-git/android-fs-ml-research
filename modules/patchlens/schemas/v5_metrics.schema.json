@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PatchLens v5 offline metrics",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "candidates", "guardrail", "compile", "device_runs", "notes"],
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+  },
+  "properties": {
+    "schema_version": {"const": "v5"},
+    "candidates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evaluated_count", "tp", "fp", "fn", "candidate_precision", "candidate_recall"],
+      "properties": {
+        "evaluated_count": {"$ref": "#/$defs/count"},
+        "tp": {"$ref": "#/$defs/count"},
+        "fp": {"$ref": "#/$defs/count"},
+        "fn": {"$ref": "#/$defs/count"},
+        "candidate_precision": {"$ref": "#/$defs/rate"},
+        "candidate_recall": {"$ref": "#/$defs/rate"}
+      }
+    },
+    "guardrail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "passed", "blocked", "guardrail_pass_rate"],
+      "properties": {
+        "total": {"$ref": "#/$defs/count"},
+        "passed": {"$ref": "#/$defs/count"},
+        "blocked": {"$ref": "#/$defs/count"},
+        "guardrail_pass_rate": {"$ref": "#/$defs/rate"}
+      }
+    },
+    "compile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempted", "passed", "failed", "skipped", "compile_success_rate"],
+      "properties": {
+        "attempted": {"$ref": "#/$defs/count"},
+        "passed": {"$ref": "#/$defs/count"},
+        "failed": {"$ref": "#/$defs/count"},
+        "skipped": {"$ref": "#/$defs/count"},
+        "compile_success_rate": {"$ref": "#/$defs/rate"}
+      }
+    },
+    "device_runs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device", "mock"],
+      "properties": {
+        "device": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["executed_runs", "skipped_runs", "confirmed", "inconclusive", "no_signal", "error", "marker_confirmation_rate"],
+          "properties": {
+            "executed_runs": {"$ref": "#/$defs/count"},
+            "skipped_runs": {"$ref": "#/$defs/count"},
+            "confirmed": {"$ref": "#/$defs/count"},
+            "inconclusive": {"$ref": "#/$defs/count"},
+            "no_signal": {"$ref": "#/$defs/count"},
+            "error": {"$ref": "#/$defs/count"},
+            "marker_confirmation_rate": {"$ref": "#/$defs/rate"}
+          }
+        },
+        "mock": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["simulated_runs", "confirmed", "inconclusive", "no_signal", "error", "marker_confirmation_rate"],
+          "properties": {
+            "simulated_runs": {"$ref": "#/$defs/count"},
+            "confirmed": {"$ref": "#/$defs/count"},
+            "inconclusive": {"$ref": "#/$defs/count"},
+            "no_signal": {"$ref": "#/$defs/count"},
+            "error": {"$ref": "#/$defs/count"},
+            "marker_confirmation_rate": {"$ref": "#/$defs/rate"}
+          }
+        }
+      }
+    },
+    "notes": {"type": "string", "minLength": 1}
+  }
+}

@@ -1,0 +1,2814 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PatchLens v3.1 — Аудит Android Security Bulletin</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS — SWISS ENGINEERING WORKBENCH (AIR-GAP READY)
+       ========================================================================== */
+    :root {
+      --bg-canvas: #FFFFFF;
+      --bg-subtle: #FAFAFA;
+      --bg-muted: #F4F4F5;
+      --bg-hover: #F4F4F5;
+      --bg-active: #F4F4F5;
+
+      --border-default: #E4E4E7;
+      --border-strong: #D4D4D8;
+      --border-focus: #18181B;
+
+      --text-primary: #09090B;
+      --text-secondary: #52525B;
+      --text-muted: #71717A;
+      --text-inverse: #FFFFFF;
+
+      --accent-primary: #18181B;
+      --accent-primary-hover: #27272A;
+
+      /* Semantic Score Palette */
+      --crit-text: #B91C1C;
+      --crit-bg: #FEF2F2;
+      --crit-border: #FECACA;
+      --crit-bar: #DC2626;
+
+      --high-text: #B45309;
+      --high-bg: #FFFBEB;
+      --high-border: #FDE68A;
+      --high-bar: #D97706;
+
+      --med-text: #1D4ED8;
+      --med-bg: #EFF6FF;
+      --med-border: #BFDBFE;
+      --med-bar: #2563EB;
+
+      --base-text: #52525B;
+      --base-bg: #F4F4F5;
+      --base-border: #E4E4E7;
+      --base-bar: #71717A;
+
+      /* Typography */
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+      /* Geometry */
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --topbar-h: 48px;
+      --sidebar-w: 236px;
+      --inspector-w: 376px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tnum {
+      font-variant-numeric: tabular-nums;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    /* ==========================================================================
+       APP SHELL (FULL-BLEED, 1PX STRUCTURAL DIVIDERS)
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      height: var(--topbar-h);
+      flex: 0 0 var(--topbar-h);
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 16px;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 20px;
+      height: 20px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .topbar-sep {
+      color: var(--border-strong);
+      font-weight: 400;
+      user-select: none;
+    }
+
+    .topbar-module {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .env-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--bg-muted);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      padding: 2px 6px;
+      white-space: nowrap;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .source-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .source-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .source-pill.is-demo .source-dot {
+      background: #D97706;
+    }
+
+    .source-pill.is-file .source-dot {
+      background: #18181B;
+    }
+
+    .btn-secondary {
+      height: 28px;
+      padding: 0 10px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-muted);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 34px;
+      padding: 0 14px;
+      background: var(--accent-primary);
+      border: 1px solid var(--accent-primary);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-inverse);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.12s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-primary-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+    }
+
+    /* ==========================================================================
+       3-ZONE WORKSPACE
+       ========================================================================== */
+    .workspace {
+      flex: 1 1 auto;
+      display: flex;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* LEFT SIDEBAR: PARAMETERS */
+    .sidebar {
+      width: var(--sidebar-w);
+      flex: 0 0 var(--sidebar-w);
+      background: var(--bg-subtle);
+      border-right: 1px solid var(--border-default);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 16px;
+      gap: 20px;
+    }
+
+    .param-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .param-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .dropzone {
+      position: relative;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--border-focus);
+      background: var(--bg-muted);
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .dropzone-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+      word-break: break-all;
+    }
+
+    .dropzone-meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .help-text {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    .date-input {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.12s ease;
+    }
+
+    .date-input:focus {
+      border-color: var(--border-focus);
+    }
+
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.1s ease;
+    }
+
+    .check-item:hover {
+      background: var(--bg-muted);
+    }
+
+    .check-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .check-left input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--accent-primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .check-label {
+      font-size: 12.5px;
+      color: var(--text-primary);
+    }
+
+    .check-weight {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sidebar-divider {
+      height: 1px;
+      background: var(--border-default);
+      margin: -4px 0;
+    }
+
+    .action-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-default);
+    }
+
+    .status-line {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      min-height: 16px;
+    }
+
+    .status-line.is-error {
+      color: var(--crit-text);
+    }
+
+    /* CENTER PANEL: QUEUE */
+    .main-pane {
+      flex: 1 1 auto;
+      min-width: 0;
+      background: var(--bg-canvas);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Inline Error Banner */
+    .error-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--crit-bg);
+      border-bottom: 1px solid var(--crit-border);
+      color: var(--crit-text);
+      font-size: 12px;
+    }
+
+    .error-banner.visible {
+      display: flex;
+    }
+
+    /* Metrics Strip */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border-default);
+      background: var(--bg-canvas);
+      flex: 0 0 auto;
+    }
+
+    .metric-cell {
+      padding: 12px 16px;
+      border-right: 1px solid var(--border-default);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .metric-cell:last-child {
+      border-right: none;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
+    .metric-status {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding-top: 3px;
+      letter-spacing: 0.02em;
+    }
+
+    /* Table Toolbar */
+    .table-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border-default);
+      background: var(--bg-canvas);
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 320px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1 1 220px;
+      max-width: 340px;
+      min-width: 160px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 30px;
+      padding: 0 28px 0 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .search-input:focus {
+      background: var(--bg-canvas);
+      border-color: var(--border-focus);
+    }
+
+    .search-kbd {
+      position: absolute;
+      right: 7px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      border: 1px solid var(--border-default);
+      background: var(--bg-canvas);
+      border-radius: 3px;
+      padding: 0 4px;
+      line-height: 16px;
+      pointer-events: none;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      height: 24px;
+      padding: 0 9px;
+      background: transparent;
+      border: none;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.1s ease, color 0.1s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+    }
+
+    .table-count {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* Data Table */
+    .table-scroll {
+      flex: 1 1 auto;
+      overflow: auto;
+      position: relative;
+    }
+
+    table.audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    table.audit-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-default);
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    table.audit-table thead th:first-child {
+      padding-left: 16px;
+    }
+
+    table.audit-table tbody tr {
+      border-bottom: 1px solid var(--border-default);
+      cursor: pointer;
+      transition: background-color 0.08s ease;
+    }
+
+    table.audit-table tbody tr:hover {
+      background: var(--bg-hover);
+    }
+
+    table.audit-table tbody tr.selected {
+      background: var(--bg-active);
+    }
+
+    table.audit-table tbody tr.selected td:first-child {
+      box-shadow: inset 2px 0 0 var(--accent-primary);
+    }
+
+    table.audit-table tbody td {
+      padding: 9px 12px;
+      vertical-align: middle;
+      white-space: nowrap;
+      font-size: 12.5px;
+    }
+
+    table.audit-table tbody td:first-child {
+      padding-left: 16px;
+    }
+
+    .cve-id {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .date-cell {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .comp-cell {
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pair-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      background: var(--bg-muted);
+      border: 1px solid var(--border-default);
+      border-radius: 3px;
+      padding: 0 4px;
+      line-height: 16px;
+    }
+
+    .fs-tags {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .fs-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-primary);
+      background: var(--bg-muted);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 1px 5px;
+      line-height: 1.3;
+    }
+
+    .fs-empty {
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    .score-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .score-track {
+      width: 44px;
+      height: 4px;
+      background: var(--bg-muted);
+      border-radius: 2px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .score-fill {
+      height: 100%;
+      border-radius: 2px;
+    }
+
+    .score-badge {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      min-width: 34px;
+      text-align: center;
+      padding: 1px 6px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tier-crit .score-badge { color: var(--crit-text); background: var(--crit-bg); border-color: var(--crit-border); }
+    .tier-crit .score-fill  { background: var(--crit-bar); }
+
+    .tier-high .score-badge { color: var(--high-text); background: var(--high-bg); border-color: var(--high-border); }
+    .tier-high .score-fill  { background: var(--high-bar); }
+
+    .tier-med .score-badge  { color: var(--med-text);  background: var(--med-bg);  border-color: var(--med-border); }
+    .tier-med .score-fill   { background: var(--med-bar); }
+
+    .tier-base .score-badge { color: var(--base-text); background: var(--base-bg); border-color: var(--base-border); }
+    .tier-base .score-fill  { background: var(--base-bar); }
+
+    .source-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: 3px;
+      padding: 1px 6px;
+    }
+
+    .source-tag.is-llm {
+      color: var(--med-text);
+      background: var(--med-bg);
+      border-color: var(--med-border);
+    }
+
+    .source-tag.is-fallback {
+      color: var(--high-text);
+      background: var(--high-bg);
+      border-color: var(--high-border);
+    }
+
+    .empty-state {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .table-footer {
+      flex: 0 0 auto;
+      padding: 8px 16px;
+      border-top: 1px solid var(--border-default);
+      background: var(--bg-subtle);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* RIGHT PANEL: INSPECTOR */
+    .inspector {
+      width: var(--inspector-w);
+      flex: 0 0 var(--inspector-w);
+      background: var(--bg-canvas);
+      border-left: 1px solid var(--border-default);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .inspector.hidden {
+      display: none;
+    }
+
+    .inspector-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-default);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-subtle);
+      flex: 0 0 auto;
+    }
+
+    .inspector-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .inspector-cve {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin: 0;
+      word-break: break-all;
+    }
+
+    .inspector-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 1px 6px;
+    }
+
+    .inspector-close {
+      width: 26px;
+      height: 26px;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .inspector-close:hover {
+      background: var(--bg-muted);
+      border-color: var(--border-default);
+      color: var(--text-primary);
+    }
+
+    .inspector-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .insp-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .insp-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-default);
+      padding-bottom: 6px;
+    }
+
+    /* Stacked Score Bar */
+    .stacked-bar {
+      display: flex;
+      height: 6px;
+      width: 100%;
+      background: var(--bg-muted);
+      border-radius: 3px;
+      overflow: hidden;
+      gap: 1px;
+    }
+
+    .sb-comp { background: #18181B; }
+    .sb-date { background: #52525B; }
+    .sb-fs   { background: #2563EB; }
+
+    .breakdown-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .breakdown-table td {
+      padding: 4px 0;
+      border-bottom: 1px solid var(--bg-muted);
+    }
+
+    .breakdown-table tr:last-child td {
+      border-bottom: none;
+      padding-top: 6px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .breakdown-label {
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .breakdown-val {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    /* FS Split */
+    .fs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .fs-box {
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .fs-box-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    /* Matches List */
+    .matches-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .match-row {
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      background: var(--bg-canvas);
+    }
+
+    .match-row.is-primary {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .match-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .match-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .match-raw {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      word-break: break-word;
+    }
+
+    .chosen-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-primary);
+      background: var(--bg-muted);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 0 4px;
+    }
+
+    /* Checklist */
+    .reason-box {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--high-text);
+      background: var(--high-bg);
+      border: 1px solid var(--high-border);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      word-break: break-word;
+    }
+
+    .plan-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 0.1s ease;
+    }
+
+    .step-item:hover {
+      background: var(--bg-subtle);
+    }
+
+    .step-item input[type="checkbox"] {
+      margin-top: 2px;
+      accent-color: var(--accent-primary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .step-text {
+      font-size: 12px;
+      color: var(--text-primary);
+      line-height: 1.4;
+    }
+
+    .step-item.done .step-text {
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+
+    .inspector-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-default);
+      background: var(--bg-subtle);
+      flex: 0 0 auto;
+    }
+
+    .btn-copy {
+      width: 100%;
+      height: 32px;
+    }
+
+    /* ==========================================================================
+       RESPONSIVE ADAPTATION (TABLET / MOBILE / NARROW SCREENS)
+       ========================================================================== */
+    @media (max-width: 1120px) {
+      .inspector {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        width: min(400px, 92vw);
+        box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
+      }
+    }
+
+    @media (max-width: 820px) {
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
+
+      .workspace {
+        flex-direction: column;
+        overflow: visible;
+      }
+
+      .sidebar {
+        width: 100%;
+        flex: none;
+        border-right: none;
+        border-bottom: 1px solid var(--border-default);
+      }
+
+      .metrics-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .metric-cell:nth-child(2) {
+        border-right: none;
+      }
+
+      .metric-cell:nth-child(1),
+      .metric-cell:nth-child(2) {
+        border-bottom: 1px solid var(--border-default);
+      }
+
+      .inspector {
+        position: fixed;
+        top: var(--topbar-h);
+        right: 0;
+        bottom: 0;
+        width: min(420px, 100vw);
+      }
+
+      .env-tag, .topbar-module, .topbar-sep {
+        display: none;
+      }
+    }
+  #review {font-size:12px;display:grid;gap:10px;color:#34343a}
+#review .lab-panel {background:#fff;border:1px solid #e4e4e7;padding:12px;display:grid;gap:10px;min-width:0}
+#review .c-lab {border:1px solid #e4e4e7;background:#fff;padding:10px;min-width:0}
+#review .c-lab summary {color:#1d4ed8;font-size:12px}
+#review .c-lab .fields {display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:10px}
+#review .c-lab pre {max-height:265px;border:1px solid #e4e4e7;background:#fafafa;tab-size:4}
+#review .c-lab .lab-checks {margin:8px 0}
+#review .c-lab .lab-checks span {font-size:10px}
+#review .lab-panel label {font-weight:600;display:flex;gap:8px;align-items:center;color:#18181b}
+#review .lab-panel input {accent-color:#1d4ed8}
+#review .lab-panel dl {display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+#review .lab-panel dd,#review .lab-endpoint,#review .lab-hash {font:11px/1.5 var(--font-mono);overflow-wrap:anywhere}
+#review .lab-panel dt,#review .lab-endpoint,#review .lab-hash {color:#52525b}
+#review .lab-checks {display:flex;flex-wrap:wrap;gap:5px}
+#review .lab-checks span {font-size:11px;padding:3px 6px;border:1px solid #e4e4e7;border-radius:3px}
+#review {grid-template-columns:minmax(0,1fr)}
+#review .h {display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+#review select,#review textarea {border:1px solid #d4d4d8;border-radius:3px;padding:6px;font:inherit;background:white;color:#18181b;max-width:100%}
+#review textarea {display:block;width:100%;height:78px}
+#review button {width:100%;min-height:30px}
+#review button:disabled {opacity:.43;cursor:not-allowed}
+#review .tiny {font-size:11px;color:#52525b;line-height:1.5}
+#review .flag {font:11px var(--font-mono);border-radius:3px;padding:3px 5px;background:#edf2fe;color:#2047b2}
+#review .pass {color:#17634b;background:#e7f6ee}
+#review .block {color:#9f1239;background:#fff1f2}
+#review .sim {color:#854d0e;background:#fff7df}
+#review .notice {color:#52525b;padding:8px;background:#f5f5f6;border-left:2px solid #2558e5;line-height:1.55}
+#review pre, #stats pre {font:11px/1.55 var(--font-mono);padding:9px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f7f9;max-height:146px;overflow:auto}
+#review summary {cursor:pointer;font-weight:500}
+#review .btn-primary {background:#1d4ed8;color:white}
+#review [hidden] {display:none!important}
+#stats {width:min(580px,94%);border:1px solid #ccc;padding:20px;margin:auto;background:white;color:#18181b;font-size:13px;line-height:1.7}
+#stats::backdrop {background:#15172750}
+#stats pre {max-height:52vh}
+.review-cell {font:11px var(--font-mono);color:#2752bb}
+@media (max-width:1460px) {table.audit-table tbody td,table.audit-table thead th{padding-left:7px;padding-right:7px}.score-track{display:none}.toolbar{flex-wrap:wrap}}
+@media(max-width:820px){.source-pill{display:none!important}.topbar{gap:5px;padding:0 6px}.topbar-right{gap:3px}.topbar-right button{padding:4px;font-size:11px}.table-scroll{max-height:480px}.toolbar{flex-wrap:wrap}.toolbar-left{flex-wrap:wrap}.sidebar{height:auto}body,html{overflow:auto}}
+.brand-mark{background:#1d4ed8;border-radius:4px}.brand-mark *{stroke:white}
+.sidebar{gap:15px} .metric-value{font-size:19px} #mlCount{color:#1d4ed8}
+#review .phase{margin-top:4px;border-top:1px solid #ddd;padding-top:12px;color:#1e40af;letter-spacing:.06em;font-size:11px;text-transform:uppercase;font-weight:600}
+#review .phase:first-child{margin:0;padding:0;border:0}
+#review .result{background:#eff6ff;padding:10px;border-radius:4px;line-height:1.6}
+#review #generate{border:1px solid #1d4ed8;color:#1d4ed8}
+#review select,#sbDefault{padding:6px;background:#fff;border:1px solid #d4d4d8;border-radius:4px;font:inherit}
+#sbDefault{width:100%;font-size:12px}
+#stats .summary{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0;background:#f3f6fd;padding:14px;gap:8px}
+#stats .summary b{font:600 18px var(--font-mono);display:block;color:#1d4ed8}
+#stats table{width:100%;border-collapse:collapse;text-align:right;font:12px/2 var(--font-mono)}
+#stats th:first-child,#stats td:first-child{text-align:left}#stats td,#stats th{border-bottom:1px solid #e5e7eb}
+#stats{width:min(650px,95vw);border:0;border-radius:6px;padding:24px}#stats strong{font-size:16px}
+#stats summary{cursor:pointer;margin:14px 0;color:#1d4ed8}
+table.audit-table td,.review-cell,.verdict-cell{font-size:11px}
+table.audit-table tbody td,table.audit-table thead th{padding:11px 7px}
+table.audit-table .score-track{display:none}
+.verdict-cell{font:10px var(--font-mono);color:#475569}.mlcell{font:11px var(--font-mono);white-space:nowrap}
+.mlcell small{font-size:10px;color:#64748b}.table-toolbar{flex-wrap:wrap;gap:6px}
+@media(max-width:1340px){.source-pill{display:none!important}.toolbar-left{flex-wrap:wrap}}
+@media(max-width:820px){.topbar{height:auto;flex-wrap:wrap;flex-basis:auto;padding:8px}.topbar-right{flex-wrap:wrap}.inspector{top:0}.sidebar{gap:10px}}
+#evidencePane{border-top:1px solid #dfe3ea;padding:16px 18px 18px;font-size:12px;color:#35435d}
+#evidencePane .eh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}
+#evidencePane .mono{color:#1d4ed8;font-size:11px}
+#evidencePane .piece{display:flex;gap:2px;background:#f1f5f9;height:8px;margin:12px 0 10px}
+#evidencePane .unit{font:11px var(--font-mono);display:inline-flex;align-items:center;gap:6px;margin-right:18px}
+#evidencePane .unit i{width:8px;height:8px;border-radius:1px}
+#evidencePane .tests{border-top:1px solid #e3e7ed;padding-top:12px;margin-top:16px}
+#evidencePane .tests span{display:inline-block;padding:4px 8px;background:#f2f6fe;font:11px var(--font-mono);color:#214393;margin:0 5px 4px 0}
+#evidencePane p{line-height:1.65;color:#536176;margin:8px 0 0}
+.table-scroll{min-height:150px}
+@media(max-height:740px),(max-width:1120px){#evidencePane{display:none!important}}
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <!-- Строгая геометрическая метка (визир / линза анализа) -->
+          <svg class="brand-mark" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="16" height="16" rx="2.5" stroke="#09090B" stroke-width="1.6"/>
+            <line x1="10" y1="5" x2="10" y2="15" stroke="#09090B" stroke-width="1.4"/>
+            <line x1="5" y1="10" x2="15" y2="10" stroke="#09090B" stroke-width="1.4"/>
+            <rect x="8" y="8" width="4" height="4" fill="#FFFFFF" stroke="#09090B" stroke-width="1.4"/>
+          </svg>
+          <span>PatchLens</span>
+        </div>
+        <span class="topbar-sep">/</span>
+        <span class="topbar-module">Android FS</span>
+        <span class="env-tag">Локально · v3.1</span>
+      </div>
+
+      <div class="topbar-right">
+        <div id="sourcePill" class="source-pill is-demo" title="Текущий источник данных">
+          <span class="source-dot"></span>
+          <span id="sourcePillText">Демо-данные · demo.json</span>
+        </div>
+        <button type="button" id="metrics" class="btn-secondary" style="display:none">Журнал экспериментов</button><button type="button" id="mlMetrics" class="btn-secondary" style="display:none">Метрики ML</button><button type="button" id="btnExportMd" class="btn-secondary" disabled>Markdown</button>
+        <button type="button" id="btnExportJson" class="btn-secondary" disabled>JSON</button>
+      </div>
+    </header>
+
+    <!-- 3-ZONE WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT PANEL: PARAMETERS -->
+      <aside class="sidebar" aria-label="Параметры аудита">
+        <!-- ИСТОЧНИК -->
+        <section class="param-group">
+          <div class="param-header">
+            <h2 class="section-label">Источник</h2>
+            <button type="button" id="btnResetDemo" class="btn-ghost">Демо-набор</button>
+          </div>
+          <div id="dropzone" class="dropzone">
+            <input type="file" id="fileInput" accept=".json,application/json" aria-label="Выбрать локальный файл asb.json">
+            <div id="dropzoneTitle" class="dropzone-title">Выбрать файл asb.json</div>
+            <div id="dropzoneMeta" class="dropzone-meta">Перетащите JSON или нажмите</div>
+          </div>
+          <p class="help-text">UTF-8 · до 5 МиБ · обработка в памяти</p>
+        </section>
+
+        <div class="sidebar-divider"></div>
+
+        <!-- ДАТА СРЕЗА -->
+        <section class="param-group">
+          <div class="param-header">
+            <h2 class="section-label">Дата среза</h2>
+            <button type="button" id="btnResetDate" class="btn-ghost mono">2026-12-17</button>
+          </div>
+          <input type="date" id="asOfInput" class="date-input" value="2026-12-17" aria-label="Дата среза">
+        </section>
+
+        <div class="sidebar-divider"></div>
+
+        <!-- КОМПОНЕНТЫ -->
+        <section class="param-group">
+          <div class="param-header">
+            <h2 class="section-label">Компоненты</h2>
+            <span class="check-weight">вес</span>
+          </div>
+          <div class="check-list" id="componentList">
+            <label class="check-item">
+              <span class="check-left">
+                <input type="checkbox" name="component" value="Kernel" checked>
+                <span class="check-label">Kernel</span>
+              </span>
+              <span class="check-weight">45</span>
+            </label>
+            <label class="check-item">
+              <span class="check-left">
+                <input type="checkbox" name="component" value="Kernel components" checked>
+                <span class="check-label">Kernel components</span>
+              </span>
+              <span class="check-weight">40</span>
+            </label>
+            <label class="check-item">
+              <span class="check-left">
+                <input type="checkbox" name="component" value="System" checked>
+                <span class="check-label">System</span>
+              </span>
+              <span class="check-weight">30</span>
+            </label>
+            <label class="check-item">
+              <span class="check-left">
+                <input type="checkbox" name="component" value="Media Framework" checked>
+                <span class="check-label">Media Framework</span>
+              </span>
+              <span class="check-weight">25</span>
+            </label>
+          </div>
+        </section>
+
+        <div class="sidebar-divider"></div>
+
+        <!-- ПЛАН ПРОВЕРКИ -->
+        <section class="param-group">
+          <h2 class="section-label">Анализ и диагностика</h2>
+          <label class="check-item" style="padding-left:0"><span class="check-left">
+          <input type="checkbox" id="mlToggle" checked><span class="check-label">Прогноз темы по тексту</span></span></label>
+          <label class="check-item" style="padding-left: 0; padding-right: 0;">
+            <span class="check-left">
+              <input type="checkbox" id="llmToggle">
+              <span class="check-label">Сценарии LLM для топ-3</span>
+            </span>
+          </label>
+          <label for="sbDefault" class="help-text">Источник для проверки</label>
+          <select id="sbDefault"><option value="mock">Учебная запись</option><option value="log_import">Импорт журнала</option><option value="cuttlefish_stub">Cuttlefish · заглушка</option></select>
+          <p class="help-text" id="modeNote">Для ML загрузите JSON с контекстом или откройте демо.</p>
+        </section>
+
+        <!-- ACTION -->
+        <div class="action-block">
+          <button type="button" id="btnRunAudit" class="btn-primary">Провести аудит</button>
+          <div id="statusLine" class="status-line">Инициализация…</div>
+        </div>
+      </aside>
+
+      <!-- CENTER PANEL: QUEUE -->
+      <main class="main-pane">
+        <div id="errorBanner" class="error-banner" role="alert">
+          <span id="errorText"></span>
+          <button type="button" id="btnDismissError" class="btn-ghost" style="color: inherit;">Закрыть</button>
+        </div>
+
+        <!-- METRICS STRIP -->
+        <section class="metrics-strip" aria-label="Сводные показатели">
+          <div class="metric-cell">
+            <span class="metric-label">CVE в файле</span>
+            <span id="metricTotal" class="metric-value">0</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">В очереди</span>
+            <span id="metricMatched" class="metric-value">0</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">С пометкой ФС</span>
+            <span id="metricFs" class="metric-value">0</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">Прогноз ML</span>
+            <span id="mlCount" class="metric-value">—</span>
+          </div>
+        </section>
+
+        <!-- TABLE TOOLBAR -->
+        <div class="table-toolbar">
+          <div class="toolbar-left">
+            <div class="search-wrap">
+              <input type="text" id="searchInput" class="search-input" placeholder="Поиск по CVE, компоненту или ФС…" autocomplete="off" aria-label="Поиск по очереди">
+              <span class="search-kbd" aria-hidden="true">/</span>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Быстрый фильтр">
+              <button type="button" class="seg-btn active" data-filter="all" role="tab" aria-selected="true">Все</button>
+              <button type="button" class="seg-btn" data-filter="fs" role="tab" aria-selected="false">С меткой ФС</button>
+              <button type="button" class="seg-btn" data-filter="high" role="tab" aria-selected="false">Балл ≥ 75</button>
+            </div>
+          </div>
+          <div id="tableCount" class="table-count">Показано 0 из 0</div>
+        </div>
+
+        <!-- DATA TABLE -->
+        <div class="table-scroll" id="tableScroll">
+          <table class="audit-table" aria-label="Очередь проверки CVE">
+            <thead>
+              <tr>
+                <th>CVE</th>
+                <th>Дата ASB</th>
+                <th>Компонент</th>
+                <th>ФС</th>
+                <th>Балл</th>
+                <th>Тема ML</th><th>Сценарий</th><th>Итог</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+          <div id="emptyState" class="empty-state" style="display: none;">
+            Нет записей, соответствующих текущим фильтрам.
+          </div>
+        </div>
+
+        <section id="evidencePane" hidden></section><footer class="table-footer">
+          <span>Балл 0–100 определяет очередь аудита. На экране до 500 строк. Экспорт сохраняет всю очередь.</span>
+          <span id="engineModeLabel" class="mono"></span>
+        </footer>
+      </main>
+
+      <!-- RIGHT PANEL: INSPECTOR -->
+      <aside id="inspector" class="inspector hidden" aria-label="Инспектор записи CVE">
+        <div class="inspector-header">
+          <div class="inspector-title-wrap">
+            <h2 id="inspCve" class="inspector-cve">—</h2>
+            <div class="inspector-meta-row">
+              <span id="inspStatus" class="status-chip">REVIEW_REQUIRED</span>
+              <span id="inspScoreWrap" class="score-cell">
+                <span id="inspScoreBadge" class="score-badge">0 / 100</span>
+              </span>
+            </div>
+          </div>
+          <button type="button" id="btnCloseInspector" class="inspector-close" title="Закрыть инспектор" aria-label="Закрыть инспектор">&times;</button>
+        </div>
+
+        <div class="inspector-body">
+          <section class="insp-section" id="review"></section><!-- SCORE BREAKDOWN -->
+          <section class="insp-section">
+            <div class="insp-section-head">
+              <h3 class="section-label">Разложение балла (parts)</h3>
+              <span id="inspAgeDays" class="mono" style="font-size: 11px; color: var(--text-muted);"></span>
+            </div>
+            <div class="stacked-bar" aria-hidden="true">
+              <div id="barComp" class="sb-comp" style="width: 0%;"></div>
+              <div id="barDate" class="sb-date" style="width: 0%;"></div>
+              <div id="barFs" class="sb-fs" style="width: 0%;"></div>
+            </div>
+            <table class="breakdown-table">
+              <tbody>
+                <tr>
+                  <td><span class="breakdown-label"><span class="legend-dot sb-comp"></span>Компонент (<span id="bdCompName">—</span>)</span></td>
+                  <td id="bdCompVal" class="breakdown-val">+0</td>
+                </tr>
+                <tr>
+                  <td><span class="breakdown-label"><span class="legend-dot sb-date"></span>Давность (<span id="bdDateInfo">—</span>)</span></td>
+                  <td id="bdDateVal" class="breakdown-val">+0</td>
+                </tr>
+                <tr>
+                  <td><span class="breakdown-label"><span class="legend-dot sb-fs"></span>Пометка ФС</span></td>
+                  <td id="bdFsVal" class="breakdown-val">+0</td>
+                </tr>
+                <tr>
+                  <td>Итого</td>
+                  <td id="bdTotalVal" class="breakdown-val">= 0</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <!-- FILESYSTEMS -->
+          <section class="insp-section">
+            <div class="insp-section-head">
+              <h3 class="section-label">Файловые системы</h3>
+            </div>
+            <div class="fs-grid">
+              <div class="fs-box">
+                <span class="fs-box-label">inline_fs (из текста)</span>
+                <div id="inspInlineFs" class="fs-tags"></div>
+              </div>
+              <div class="fs-box">
+                <span class="fs-box-label">map_fs (из карты)</span>
+                <div id="inspMapFs" class="fs-tags"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- MATCHED PAIRS -->
+          <section class="insp-section">
+            <div class="insp-section-head">
+              <h3 class="section-label">Совпавшие пары (matches)</h3>
+              <span id="inspMatchesCount" class="mono" style="font-size: 11px; color: var(--text-muted);">0</span>
+            </div>
+            <div id="inspMatches" class="matches-list"></div>
+          </section>
+
+          <!-- VERIFICATION PLAN -->
+          <section class="insp-section">
+            <div class="insp-section-head">
+              <h3 class="section-label">Базовый план аудита</h3>
+              <span id="inspPlanSource" class="source-tag">rules</span>
+            </div>
+            <div id="inspPlanReason" class="reason-box" style="display: none;"></div>
+            <div id="inspPlanSteps" class="plan-steps"></div>
+          </section>
+        </div>
+
+        <div class="inspector-footer">
+          <button type="button" id="btnCopyJson" class="btn-secondary btn-copy">Копировать JSON записи</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <dialog id="stats"><button class="btn-secondary" id="dismiss" style="float:right">Закрыть</button><strong id="statsTitle">Журнал экспериментов</strong><p id="statsText"></p><div id="chart"></div><details><summary>Исходные метрики JSON</summary><pre id="statsBody"></pre></details><button class="btn-secondary" id="saveStats">Скачать JSON</button></dialog>
+  <script>
+    (function () {
+      'use strict';
+
+      /* ========================================================================
+         CONSTANTS & BUILT-IN DEMO DATASET
+         ======================================================================== */
+      const localServer=location.protocol==='http:' && ['localhost','127.0.0.1'].includes(location.hostname);
+      const DEFAULT_DATE = '2026-12-17';
+      const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MiB
+      const MAX_TOTAL_PAIRS = 25000;
+      const MAX_VISIBLE_ROWS = 500;
+
+      const COMPONENT_WEIGHTS = {
+        'Kernel': 45,
+        'Kernel components': 40,
+        'System': 30,
+        'Media Framework': 25
+      };
+
+      const DEMO_DATA = {
+        'CVE-2099-90001': [
+          ['2026-12-02', 'Kernel (ext4)'],
+          ['2026-10-05', 'System']
+        ],
+        'CVE-2099-90002': [
+          ['2026-11-05', 'Kernel components / F2FS']
+        ],
+        'CVE-2099-90003': [
+          ['2026-09-01', 'System: EROFS']
+        ],
+        'CVE-2099-90004': [
+          ['2026-12-01', 'Media Framework']
+        ],
+        'CVE-2099-90005': [
+          ['2025-01-05', 'Kernel']
+        ],
+        'CVE-2099-90006': [
+          ['2026-11-20', 'Framework']
+        ]
+      };
+
+      const STEPS = {
+        bulletin: 'Сверить запись бюллетеня ASB, целевую сборку и уровень обновления безопасности (SPL).',
+        vendor: 'Проверить сведения поставщика прошивки и наличие исправления в ветке ядра/системы.',
+        fs_inventory: 'Сверить затронутую файловую систему (ext4 / F2FS / EROFS) с описью разделов целевой сборки.',
+        history: 'Проверить журнал установленных обновлений и историю патчей по данному компоненту.',
+        regression: 'Сопоставить запись с уже имеющимися результатами штатных регрессионных тестов.',
+        evidence: 'Зафиксировать основания решения и приложить ссылки на документы в журнал аудита.'
+      };
+
+      /* ========================================================================
+         APPLICATION STATE
+         ======================================================================== */
+      const state = {
+        mode: 'demo',            // 'demo' | 'file'
+        engine: 'local-js',      // 'fastapi' | 'local-js'
+        rawText: JSON.stringify(DEMO_DATA, null, 2),
+        fileName: 'demo.json',
+        fileSize: 0,
+        report: null,
+        markdown: '',
+        filteredRows: [],
+        selectedCve: null,
+        quickFilter: 'all',      // 'all' | 'fs' | 'high'
+        searchQuery: '',
+        checkedSteps: {}         // { [cve]: { [idx]: boolean } }
+      };
+
+      /* ========================================================================
+         DOM REFERENCES
+         ======================================================================== */
+      const el = {
+        sourcePill: document.getElementById('sourcePill'),
+        sourcePillText: document.getElementById('sourcePillText'),
+        btnExportMd: document.getElementById('btnExportMd'),
+        btnExportJson: document.getElementById('btnExportJson'),
+        btnResetDemo: document.getElementById('btnResetDemo'),
+        dropzone: document.getElementById('dropzone'),
+        fileInput: document.getElementById('fileInput'),
+        dropzoneTitle: document.getElementById('dropzoneTitle'),
+        dropzoneMeta: document.getElementById('dropzoneMeta'),
+        asOfInput: document.getElementById('asOfInput'),
+        btnResetDate: document.getElementById('btnResetDate'),
+        componentList: document.getElementById('componentList'),
+        llmToggle: document.getElementById('llmToggle'),
+        btnRunAudit: document.getElementById('btnRunAudit'),
+        statusLine: document.getElementById('statusLine'),
+        errorBanner: document.getElementById('errorBanner'),
+        errorText: document.getElementById('errorText'),
+        btnDismissError: document.getElementById('btnDismissError'),
+        metricTotal: document.getElementById('metricTotal'),
+        metricMatched: document.getElementById('metricMatched'),
+        metricFs: document.getElementById('metricFs'),
+        searchInput: document.getElementById('searchInput'),
+        tableCount: document.getElementById('tableCount'),
+        tableBody: document.getElementById('tableBody'),
+        emptyState: document.getElementById('emptyState'),
+        engineModeLabel: document.getElementById('engineModeLabel'),
+        inspector: document.getElementById('inspector'),
+        btnCloseInspector: document.getElementById('btnCloseInspector'),
+        inspCve: document.getElementById('inspCve'),
+        inspStatus: document.getElementById('inspStatus'),
+        inspScoreWrap: document.getElementById('inspScoreWrap'),
+        inspScoreBadge: document.getElementById('inspScoreBadge'),
+        inspAgeDays: document.getElementById('inspAgeDays'),
+        barComp: document.getElementById('barComp'),
+        barDate: document.getElementById('barDate'),
+        barFs: document.getElementById('barFs'),
+        bdCompName: document.getElementById('bdCompName'),
+        bdCompVal: document.getElementById('bdCompVal'),
+        bdDateInfo: document.getElementById('bdDateInfo'),
+        bdDateVal: document.getElementById('bdDateVal'),
+        bdFsVal: document.getElementById('bdFsVal'),
+        bdTotalVal: document.getElementById('bdTotalVal'),
+        inspInlineFs: document.getElementById('inspInlineFs'),
+        inspMapFs: document.getElementById('inspMapFs'),
+        inspMatchesCount: document.getElementById('inspMatchesCount'),
+        inspMatches: document.getElementById('inspMatches'),
+        inspPlanSource: document.getElementById('inspPlanSource'),
+        inspPlanReason: document.getElementById('inspPlanReason'),
+        inspPlanSteps: document.getElementById('inspPlanSteps'),
+        btnCopyJson: document.getElementById('btnCopyJson')
+      };
+
+      /* ========================================================================
+         UTILITIES
+         ======================================================================== */
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' Б';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' КиБ';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' МиБ';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getScoreTier(score) {
+        if (score >= 90) return 'tier-crit';
+        if (score >= 70) return 'tier-high';
+        if (score >= 45) return 'tier-med';
+        return 'tier-base';
+      }
+
+      function parseIsoDateUtc(str) {
+        if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+        const [y, m, d] = str.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+          return null;
+        }
+        return dt;
+      }
+
+      function diffDays(asOfStr, pairDateStr) {
+        const a = parseIsoDateUtc(asOfStr);
+        const b = parseIsoDateUtc(pairDateStr);
+        if (!a || !b) return null;
+        return Math.round((a.getTime() - b.getTime()) / 86400000);
+      }
+
+      function getSelectedComponents() {
+        return Array.from(el.componentList.querySelectorAll('input[type="checkbox"]:checked'))
+          .map(cb => cb.value);
+      }
+
+      function showError(msg) {
+        el.errorText.textContent = msg;
+        el.errorBanner.classList.add('visible');
+        el.statusLine.textContent = 'Ошибка аудита';
+        el.statusLine.classList.add('is-error');
+      }
+
+      function clearError() {
+        el.errorBanner.classList.remove('visible');
+        el.errorText.textContent = '';
+        el.statusLine.classList.remove('is-error');
+      }
+
+      /* ========================================================================
+         LOCAL JS ENGINE (EXACT MIRROR OF core.py + plans.py + reports.py)
+         ======================================================================== */
+      function normalizeSpaces(s) {
+        return s.trim().replace(/\s+/g, ' ');
+      }
+
+      function parseComponentAndFs(rawLabel) {
+        const clean = normalizeSpaces(rawLabel);
+        const lower = clean.toLowerCase();
+
+        // Поддерживаемые категории (порядок важен: 'kernel components' раньше 'kernel')
+        const canonical = ['Kernel components', 'Media Framework', 'Kernel', 'System'];
+        let matchedComp = null;
+        let rest = '';
+
+        for (const name of canonical) {
+          const nl = name.toLowerCase();
+          if (lower === nl) {
+            matchedComp = name;
+            rest = '';
+            break;
+          }
+          if (lower.startsWith(nl)) {
+            const after = clean.slice(name.length);
+            // Разрешены разделители перед метками ФС: пробел, (, [, /, :
+            if (/^[\s([/:]/.test(after)) {
+              matchedComp = name;
+              rest = after.trim();
+              break;
+            }
+          }
+        }
+
+        if (!matchedComp) {
+          return { component: null, inline_fs: [] };
+        }
+
+        // Если после названия компонента есть текст, он должен содержать только известные метки ФС и разделители
+        const inlineFs = [];
+        if (rest.length > 0) {
+          const stripped = rest.replace(/[()[\]/:,;\s]+/g, ' ').trim();
+          const tokens = stripped ? stripped.split(' ') : [];
+          const fsMap = { 'ext4': 'ext4', 'f2fs': 'F2FS', 'erofs': 'EROFS' };
+
+          for (const tok of tokens) {
+            const canonFs = fsMap[tok.toLowerCase()];
+            if (!canonFs) {
+              // Произвольный текст после имени компонента исключает совпадение (напр. "Kernel vendor")
+              return { component: null, inline_fs: [] };
+            }
+            if (!inlineFs.includes(canonFs)) {
+              inlineFs.push(canonFs);
+            }
+          }
+        }
+
+        return { component: matchedComp, inline_fs: inlineFs };
+      }
+
+      function localAnalyze(rawText, asOf, selectedComponents, llmTop) {
+        if (!rawText || !rawText.trim()) {
+          throw new Error('Входной файл пуст.');
+        }
+
+        const byteLen = new TextEncoder().encode(rawText).length;
+        if (byteLen > MAX_FILE_BYTES) {
+          throw new Error('Размер файла превышает лимит 5 МиБ (5 242 880 байт).');
+        }
+
+        // Удаление UTF-8 BOM при наличии
+        const cleanText = rawText.charCodeAt(0) === 0xFEFF ? rawText.slice(1) : rawText;
+
+        // Проверка на дубликаты ключей верхнего уровня невозможна через стандартный JSON.parse,
+        // но базовая структура проверяется строго
+        let data;
+        try {
+          data = JSON.parse(cleanText);
+        } catch (e) {
+          throw new Error('Некорректный синтаксис JSON: ' + e.message);
+        }
+
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+          throw new Error('Корневой элемент JSON должен быть объектом вида {"CVE-...": [[date, component], ...]}.');
+        }
+
+        const asOfDate = parseIsoDateUtc(asOf);
+        if (!asOfDate) {
+          throw new Error('Некорректная дата среза. Ожидается формат YYYY-MM-DD.');
+        }
+
+        const allowedSet = new Set(selectedComponents);
+        const cveRegex = /^CVE-\d{4}-\d{4,12}$/;
+        const keys = Object.keys(data);
+
+        let totalPairsCount = 0;
+        let futurePairs = 0;
+        const rows = [];
+
+        for (const cve of keys) {
+          if (!cveRegex.test(cve)) {
+            throw new Error(`Неверный формат идентификатора: "${cve}". Ожидается CVE-YYYY-NNNN.`);
+          }
+          const pairs = data[cve];
+          if (!Array.isArray(pairs) || pairs.length === 0) {
+            throw new Error(`Для ${cve} ожидается непустой массив пар [дата, компонент].`);
+          }
+
+          totalPairsCount += pairs.length;
+          if (totalPairsCount > MAX_TOTAL_PAIRS) {
+            throw new Error(`Превышен лимит пар в файле (${MAX_TOTAL_PAIRS}).`);
+          }
+
+          // Дедупликация пар после нормализации пробелов
+          const seenPairs = new Set();
+          const uniquePairs = [];
+
+          for (const pair of pairs) {
+            if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || typeof pair[1] !== 'string') {
+              throw new Error(`Некорректная структура пары в ${cve}. Ожидается ["YYYY-MM-DD", "Компонент"].`);
+            }
+            const pDate = pair[0].trim();
+            const pComp = normalizeSpaces(pair[1]);
+
+            if (!parseIsoDateUtc(pDate)) {
+              throw new Error(`Некорректная календарная дата "${pDate}" в ${cve}.`);
+            }
+            if (pComp.length < 1 || pComp.length > 180) {
+              throw new Error(`Название компонента в ${cve} должно содержать от 1 до 180 символов.`);
+            }
+
+            const dedupKey = pDate + '\u0000' + pComp;
+            if (!seenPairs.has(dedupKey)) {
+              seenPairs.add(dedupKey);
+              uniquePairs.push([pDate, pComp]);
+            }
+          }
+
+          const matches = [];
+          for (const [pDate, pComp] of uniquePairs) {
+            const age = diffDays(asOf, pDate);
+            if (age < 0) {
+              futurePairs++;
+              continue;
+            }
+
+            const parsed = parseComponentAndFs(pComp);
+            if (!parsed.component || !allowedSet.has(parsed.component)) {
+              continue;
+            }
+
+            const compScore = COMPONENT_WEIGHTS[parsed.component];
+            let dateScore = 0;
+            if (age <= 90) dateScore = 30;
+            else if (age <= 365) dateScore = 20;
+            else if (age <= 730) dateScore = 10;
+
+            const fsScore = parsed.inline_fs.length > 0 ? 25 : 0;
+            const totalScore = Math.min(100, compScore + dateScore + fsScore);
+
+            matches.push({
+              date: pDate,
+              raw_component: pComp,
+              component: parsed.component,
+              age_days: age,
+              score: totalScore,
+              parts: {
+                component: compScore,
+                date: dateScore,
+                filesystem: fsScore
+              },
+              filesystems: parsed.inline_fs.slice(),
+              inline_fs: parsed.inline_fs.slice(),
+              map_fs: []
+            });
+          }
+
+          if (matches.length === 0) continue;
+
+          // Выбор лучшей пары: max score -> более поздняя дата -> компонент по алфавиту
+          matches.sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            if (b.date !== a.date) return b.date.localeCompare(a.date);
+            return a.component.localeCompare(b.component);
+          });
+
+          const best = matches[0];
+          rows.push({
+            cve,
+            date: best.date,
+            component: best.component,
+            score: best.score,
+            parts: best.parts,
+            filesystems: best.filesystems,
+            inline_fs: best.inline_fs,
+            map_fs: best.map_fs,
+            matches,
+            plan: null
+          });
+        }
+
+        // Сортировка очереди: убывание балла, затем CVE по алфавиту
+        rows.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return a.cve.localeCompare(b.cve);
+        });
+
+        // Прикрепление планов проверки
+        rows.forEach((row, idx) => {
+          const steps = [STEPS.bulletin, STEPS.vendor];
+          if (row.filesystems.length > 0) {
+            steps.push(STEPS.fs_inventory);
+          }
+
+          let source = 'rules';
+          let reason = null;
+
+          if (llmTop > 0 && idx < llmTop) {
+            source = 'fallback';
+            reason = 'Локальный сервер LLM недоступен в автономном браузерном режиме; применён шаблонный план.';
+            steps.push(STEPS.history);
+          } else {
+            steps.push(STEPS.history);
+          }
+          steps.push(STEPS.evidence);
+
+          row.plan = {
+            source,
+            status: 'REVIEW_REQUIRED',
+            reason,
+            steps
+          };
+        });
+
+        const report = {
+          as_of: asOf,
+          components: selectedComponents,
+          total: keys.length,
+          matched: rows.length,
+          future_pairs: futurePairs,
+          unused_link_ids: 0,
+          rows
+        };
+
+        return {
+          report,
+          markdown: buildMarkdown(report)
+        };
+      }
+
+      function buildMarkdown(report) {
+        const lines = [
+          '# PatchLens · Отчёт аудита Android Security Bulletin',
+          '',
+          `- Дата среза: \`${report.as_of}\``,
+          `- Компоненты: ${report.components.join(', ')}`,
+          `- Всего CVE в файле: **${report.total}**`,
+          `- В очереди проверки: **${report.matched}**`,
+          `- Статус записей: \`REVIEW_REQUIRED\``,
+          '',
+          '| CVE | Дата ASB | Компонент | ФС | Балл | Источник плана |',
+          '|---|---|---|---|---:|---|'
+        ];
+
+        for (const r of report.rows) {
+          const fsText = r.filesystems && r.filesystems.length ? r.filesystems.join(', ') : '—';
+          const src = r.plan ? r.plan.source : 'rules';
+          lines.push(`| ${r.cve} | ${r.date} | ${r.component} | ${fsText} | ${r.score} | ${src} |`);
+        }
+
+        lines.push('', '## Планы документальной проверки', '');
+        for (const r of report.rows) {
+          lines.push(`### ${r.cve} (балл ${r.score} · ${r.plan ? r.plan.source : 'rules'})`);
+          if (r.plan && r.plan.reason) {
+            lines.push(`> Примечание: ${r.plan.reason}`);
+          }
+          if (r.plan && Array.isArray(r.plan.steps)) {
+            r.plan.steps.forEach((s, i) => lines.push(`${i + 1}. ${s}`));
+          }
+          lines.push('');
+        }
+
+        return lines.join('\n');
+      }
+
+      /* ========================================================================
+         DUAL-MODE AUDIT EXECUTION (FASTAPI -> FALLBACK LOCAL JS)
+         ======================================================================== */
+      async function runAudit() {
+        clearError();
+        el.inspector.classList.add('hidden');
+        byId('evidencePane').hidden=true;
+        state.report=null;state.filteredRows=[];el.tableBody.replaceChildren();
+        el.btnExportJson.disabled=el.btnExportMd.disabled=true;
+        const components = getSelectedComponents();
+        if (components.length === 0) {
+          showError('Выберите хотя бы один компонент для формирования очереди.');
+          return;
+        }
+
+        const asOf = el.asOfInput.value || DEFAULT_DATE;
+        const llmTop = el.llmToggle.checked ? 3 : 0;
+
+        el.btnRunAudit.disabled = true;
+        el.statusLine.textContent = 'Выполняется аудит…';
+
+        let result = null;
+        let usedFastApi = false;
+
+        // Попытка обращения к FastAPI только при HTTP/HTTPS происхождении
+        if (localServer) {
+          try {
+            const params = new URLSearchParams();
+            components.forEach(c => params.append('component', c));
+            params.set('as_of', asOf);
+            params.set('ml',String(byId('mlToggle').checked));
+            params.set('llm_top', String(llmTop));
+            params.set('demo_hints', String(state.mode==='demo'));
+
+            const resp = await fetch('/audit?' + params.toString(), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: state.rawText
+            });
+
+            if (resp.ok) {
+              const payload = await resp.json();
+              if (payload && payload.report) {
+                result = {
+                  report: payload.report,
+                  markdown: payload.markdown || buildMarkdown(payload.report)
+                };
+                usedFastApi = true;
+              }
+            } else if ([400, 403, 413, 415, 422].includes(resp.status)) {
+              // Сервер FastAPI доступен и вернул валидационную ошибку
+              let detail = `HTTP ${resp.status}`;
+              try {
+                const errJson = await resp.json();
+                if (errJson && errJson.detail) {
+                  detail = typeof errJson.detail === 'string'
+                    ? errJson.detail
+                    : JSON.stringify(errJson.detail);
+                }
+              } catch (_) {}
+              el.btnRunAudit.disabled = false;
+              showError(`Ошибка сервера (${resp.status}): ${detail}`);
+              return;
+            }
+          } catch (_) {
+            // FastAPI недоступен — бесшовный переход на локальный JS-движок
+          }
+        }
+
+        if (!usedFastApi) {
+          try {
+            result = localAnalyze(state.rawText, asOf, components, llmTop);
+          } catch (err) {
+            el.btnRunAudit.disabled = false;
+            showError(err.message || 'Ошибка разбора входного файла.');
+            return;
+          }
+        }
+
+        historyByCve.clear();
+        state.checkedSteps={};
+        document.getElementById('metrics').style.display=usedFastApi?'':'none';
+        state.engine = usedFastApi ? 'fastapi' : 'local-js';
+        state.report = result.report;
+        byId('mlMetrics').style.display=usedFastApi?'':'none';
+        byId('mlCount').textContent=usedFastApi && state.report.ml_mode!=='heuristics_only'?state.report.ml_covered+' / '+state.report.matched:'Выкл.';
+        for(const id of ['llmToggle','mlToggle','sbDefault'])byId(id).disabled=!localServer;
+        byId('modeNote').textContent=usedFastApi?'Для ML загрузите JSON с контекстом или откройте демо.':'Автономно доступны фильтры и расчёт балла. Для ML запустите сервер.';
+        for(const row of state.report.rows)if(row.base_scenario)historyByCve.set(row.cve,{method:'llm',box:byId('sbDefault').value,example:'signal',plan:row.base_scenario});
+        state.markdown = result.markdown;
+
+        el.btnRunAudit.disabled = false;
+        el.btnExportMd.disabled = false;
+        el.btnExportJson.disabled = false;
+        el.statusLine.textContent = `Аудит завершён · ${state.report.matched} из ${state.report.total} CVE`;
+        el.engineModeLabel.textContent = usedFastApi ? 'API: FastAPI' : 'Режим: автономный JS-движок';
+
+        updateMetrics();
+        applyFiltersAndRender(true);
+      }
+
+      /* ========================================================================
+         RENDERING: METRICS, TABLE, INSPECTOR
+         ======================================================================== */
+      function updateMetrics() {
+        const rep = state.report;
+        if (!rep) return;
+
+        const total = rep.total || 0;
+        const matched = rep.matched || 0;
+        const pct = total > 0 ? Math.round((matched / total) * 100) : 0;
+        const withFs = (rep.rows || []).filter(r => r.filesystems && r.filesystems.length > 0).length;
+
+        el.metricTotal.textContent = total.toLocaleString('ru-RU');
+        el.metricMatched.innerHTML = `${matched.toLocaleString('ru-RU')}<span class="metric-sub">· ${pct}%</span>`;
+        el.metricFs.textContent = withFs.toLocaleString('ru-RU');
+      }
+
+      function applyFiltersAndRender(autoSelectFirst) {
+        byId("evidencePane").hidden=true;
+        const rows = (state.report && state.report.rows) ? state.report.rows : [];
+        const q = state.searchQuery.trim().toLowerCase();
+
+        state.filteredRows = rows.filter(r => {
+          if (state.quickFilter === 'fs' && (!r.filesystems || r.filesystems.length === 0)) return false;
+          if (state.quickFilter === 'high' && r.score < 75) return false;
+          if (q) {
+            const hay = [
+              r.cve,
+              r.component,
+              r.fs_relevance?.prediction||'',
+              r.date,
+              (r.filesystems || []).join(' '),
+              r.plan ? r.plan.source : ''
+            ].join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const visible = state.filteredRows.slice(0, MAX_VISIBLE_ROWS);
+        el.tableCount.textContent = `Показано ${visible.length} из ${state.filteredRows.length}`;
+
+        if (visible.length === 0) {
+          el.tableBody.innerHTML = '';
+          el.emptyState.style.display = 'block';
+          {
+            state.selectedCve = null;
+            el.inspector.classList.add('hidden');
+          }
+          return;
+        }
+
+        el.emptyState.style.display = 'none';
+
+        if (autoSelectFirst || !visible.some(r => r.cve === state.selectedCve)) {
+          state.selectedCve = visible[0].cve;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const row of visible) {
+          const tr = document.createElement('tr');
+          tr.dataset.cve = row.cve;
+          if (row.cve === state.selectedCve) tr.classList.add('selected');
+
+          const matchesCount = Array.isArray(row.matches) ? row.matches.length : 1;
+          const pairBadge = matchesCount > 1
+            ? `<span class="pair-badge" title="Совпавших пар: ${matchesCount}">×${matchesCount}</span>`
+            : '';
+
+          const fsHtml = (row.filesystems && row.filesystems.length > 0)
+            ? `<span class="fs-tags">${row.filesystems.map(f => `<span class="fs-tag">${escapeHtml(f)}</span>`).join('')}</span>`
+            : '<span class="fs-empty">—</span>';
+
+          const tier = getScoreTier(row.score);
+
+
+
+          tr.innerHTML = `
+            <td><span class="cve-id">${escapeHtml(row.cve)}</span></td>
+            <td><span class="date-cell">${escapeHtml(row.date)}</span></td>
+            <td><span class="comp-cell">${escapeHtml(row.component)}${pairBadge}</span></td>
+            <td>${fsHtml}</td>
+            <td>
+              <span class="score-cell ${tier}">
+                <span class="score-track"><span class="score-fill" style="width: ${Math.max(0, Math.min(100, row.score))}%"></span></span>
+                <span class="score-badge">${row.score}</span>
+              </span>
+            </td>
+            <td class="mlcell"></td><td class="review-cell"></td><td class="verdict-cell"></td>
+          `;
+          const f=row.fs_relevance;
+          const guess=f?.prediction;
+          tr.querySelector('.mlcell').textContent=guess && guess!=='unknown'?guess+' '+percent(f.probabilities[guess]):'—';
+          tr.querySelector('.review-cell').textContent=shortState(row);
+          tr.querySelector('.verdict-cell').textContent=historyByCve.get(row.cve)?.run?.verdict||'—';
+          tr.addEventListener('click', () => selectRow(row.cve));
+          frag.appendChild(tr);
+        }
+
+        el.tableBody.innerHTML = '';
+        el.tableBody.appendChild(frag);
+
+        const activeRow = visible.find(r => r.cve === state.selectedCve);
+        if (activeRow) {
+          renderInspector(activeRow);
+        }
+      }
+
+      function selectRow(cve) {
+        state.selectedCve = cve;
+        const trs = el.tableBody.querySelectorAll('tr');
+        trs.forEach(tr => {
+          const isMatch = tr.dataset.cve === cve;
+          tr.classList.toggle('selected', isMatch);
+          if (isMatch) tr.scrollIntoView({ block: 'nearest' });
+        });
+
+        const row = state.filteredRows.find(r => r.cve === cve);
+        if (row) renderInspector(row);
+      }
+
+      function renderInspector(row) {
+        el.inspector.classList.remove('hidden');
+
+        el.inspCve.textContent = row.cve; drawReview(row);
+        el.inspStatus.textContent = (row.plan && row.plan.status) ? row.plan.status : 'REVIEW_REQUIRED';
+
+        const tier = getScoreTier(row.score);
+        el.inspScoreWrap.className = 'score-cell ' + tier;
+        el.inspScoreBadge.textContent = `${row.score} / 100`;
+
+        // Breakdown
+        const parts = row.parts || { component: 0, date: 0, filesystem: 0 };
+        const asOf = state.report ? state.report.as_of : DEFAULT_DATE;
+        const age = diffDays(asOf, row.date);
+
+        el.inspAgeDays.textContent = age !== null ? `давность ${age} дн.` : '';
+        el.barComp.style.width = `${parts.component || 0}%`;
+        el.barDate.style.width = `${parts.date || 0}%`;
+        el.barFs.style.width = `${parts.filesystem || 0}%`;
+
+        el.bdCompName.textContent = row.component;
+        el.bdCompVal.textContent = `+${parts.component || 0}`;
+        el.bdDateInfo.textContent = age !== null ? `${age} дн.` : row.date;
+        el.bdDateVal.textContent = `+${parts.date || 0}`;
+        el.bdFsVal.textContent = `+${parts.filesystem || 0}`;
+        el.bdTotalVal.textContent = `= ${row.score}`;
+
+        // Filesystems split
+        const inlineFs = Array.isArray(row.inline_fs) ? row.inline_fs : (row.filesystems || []);
+        const mapFs = Array.isArray(row.map_fs) ? row.map_fs : [];
+
+        el.inspInlineFs.innerHTML = inlineFs.length
+          ? inlineFs.map(f => `<span class="fs-tag">${escapeHtml(f)}</span>`).join('')
+          : '<span class="fs-empty">—</span>';
+
+        el.inspMapFs.innerHTML = mapFs.length
+          ? mapFs.map(f => `<span class="fs-tag">${escapeHtml(f)}</span>`).join('')
+          : '<span class="fs-empty">—</span>';
+
+        // Matched pairs
+        const matches = Array.isArray(row.matches) && row.matches.length > 0
+          ? row.matches
+          : [{ date: row.date, component: row.component, raw_component: row.component, score: row.score }];
+
+        el.inspMatchesCount.textContent = String(matches.length);
+        el.inspMatches.innerHTML = matches.map((m, idx) => {
+          const isPrimary = idx === 0;
+          const label = m.raw_component || m.component;
+          const mTier = getScoreTier(m.score);
+          return `
+            <div class="match-row ${isPrimary ? 'is-primary' : ''}">
+              <div class="match-info">
+                <div class="match-top">
+                  <span class="mono" style="font-size: 11.5px; font-weight: 600;">${escapeHtml(m.date)}</span>
+                  ${isPrimary ? '<span class="chosen-tag">выбрана</span>' : ''}
+                </div>
+                <span class="match-raw">${escapeHtml(label)}</span>
+              </div>
+              <span class="score-cell ${mTier}">
+                <span class="score-badge">${m.score}</span>
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        // Verification plan
+        const plan = row.plan || { source: 'rules', steps: [], reason: null };
+        const srcCls = plan.source === 'local_llm' ? 'is-llm' : (plan.source === 'fallback' ? 'is-fallback' : '');
+        el.inspPlanSource.className = 'source-tag ' + srcCls;
+        el.inspPlanSource.textContent = plan.source;
+
+        if (plan.reason) {
+          el.inspPlanReason.textContent = plan.reason;
+          el.inspPlanReason.style.display = 'block';
+        } else {
+          el.inspPlanReason.style.display = 'none';
+        }
+
+        const cveChecks = state.checkedSteps[row.cve] || {};
+        el.inspPlanSteps.innerHTML = '';
+        (plan.steps || []).forEach((stepText, idx) => {
+          const done = Boolean(cveChecks[idx]);
+          const label = document.createElement('label');
+          label.className = 'step-item' + (done ? ' done' : '');
+          label.innerHTML = `
+            <input type="checkbox" ${done ? 'checked' : ''}>
+            <span class="step-text">${escapeHtml(stepText)}</span>
+          `;
+          label.querySelector('input').addEventListener('change', (e) => {
+            if (!state.checkedSteps[row.cve]) state.checkedSteps[row.cve] = {};
+            state.checkedSteps[row.cve][idx] = e.target.checked;
+            label.classList.toggle('done', e.target.checked);
+          });
+          el.inspPlanSteps.appendChild(label);
+        });
+
+        el.btnCopyJson.textContent = 'Копировать JSON записи';
+      }
+
+      /* ========================================================================
+         FILE LOADING, EXPORTS & CLIPBOARD
+         ======================================================================== */
+      function updateSourceIndicator() {
+        if (state.mode === 'demo') {
+          el.sourcePill.className = 'source-pill is-demo';
+          el.sourcePillText.textContent = 'Демо-данные · demo.json';
+          el.dropzoneTitle.textContent = 'Выбрать файл asb.json';
+          el.dropzoneMeta.textContent = 'Перетащите JSON или нажмите';
+        } else {
+          el.sourcePill.className = 'source-pill is-file';
+          el.sourcePillText.textContent = `${state.fileName} · ${formatBytes(state.fileSize)}`;
+          el.dropzoneTitle.textContent = state.fileName;
+          el.dropzoneMeta.textContent = formatBytes(state.fileSize);
+        }
+      }
+
+      function handleFile(file) {
+        if (!file) return;
+        clearError();
+        if (file.size > MAX_FILE_BYTES) {
+          showError(`Файл "${file.name}" превышает предел 5 МиБ (${formatBytes(file.size)}).`);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.mode = 'file';
+          state.fileName = file.name;
+          state.fileSize = file.size;
+          state.rawText = String(reader.result || '');
+          updateSourceIndicator();
+          runAudit();
+        };
+        reader.onerror = () => {
+          showError('Не удалось прочитать выбранный файл.');
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      function downloadBlob(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function copyTextSafe(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (_) {}
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      /* ========================================================================
+         EVENT LISTENERS
+         ======================================================================== */
+      el.fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleFile(e.target.files[0]);
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach(evt => {
+        el.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          el.dropzone.classList.add('dragover');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(evt => {
+        el.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          el.dropzone.classList.remove('dragover');
+        });
+      });
+
+      el.dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      el.btnResetDemo.addEventListener('click', () => {
+        state.mode = 'demo';
+        state.fileName = 'demo.json';
+        state.fileSize = 0;
+        state.rawText = originalDemo;
+        el.fileInput.value = '';
+        el.asOfInput.value = DEFAULT_DATE;
+        updateSourceIndicator();
+        runAudit();
+      });
+
+      el.btnResetDate.addEventListener('click', () => {
+        el.asOfInput.value = DEFAULT_DATE;
+      });
+
+      el.btnRunAudit.addEventListener('click', runAudit);
+      el.btnDismissError.addEventListener('click', clearError);
+
+      el.searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        applyFiltersAndRender(false);
+      });
+
+      document.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.seg-btn').forEach(b => {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+          state.quickFilter = btn.dataset.filter;
+          applyFiltersAndRender(false);
+        });
+      });
+
+      el.btnCloseInspector.addEventListener('click', () => {
+        el.inspector.classList.add('hidden');
+      });
+
+      el.btnCopyJson.addEventListener('click', () => {
+        const row = state.filteredRows.find(r => r.cve === state.selectedCve);
+        if (!row) return;
+        const jsonStr = JSON.stringify(row, null, 2);
+        copyTextSafe(jsonStr);
+        el.btnCopyJson.textContent = 'Скопировано';
+        setTimeout(() => {
+          el.btnCopyJson.textContent = 'Копировать JSON записи';
+        }, 1600);
+      });
+
+      el.btnExportMd.addEventListener('click', () => {
+        if (!state.markdown) return;
+        const extra=[];
+        for(const [cid,rec] of historyByCve){
+          if(!rec.plan)continue;
+          extra.push('### '+cid,rec.plan.source+' · '+rec.plan.status,'',
+            'Тесты парсера · '+(rec.plan.scenario.map(t=>t.case).join(', ')||'—'),'');
+          if(rec.run)extra.push(rec.run.sandbox_mode+' · '+rec.run.verdict+' · '+rec.run.reason,'');
+        }
+        downloadBlob(state.markdown+(extra.length?'\n\n## Диагностические сценарии\n\n'+extra.join('\n'):''), 'MVP_REPORT.md', 'text/markdown;charset=utf-8');
+      });
+
+      el.btnExportJson.addEventListener('click', () => {
+        if (!state.report) return;
+        const records=state.report.rows.map(row=>{
+          const rec=historyByCve.get(row.cve);
+          return rec?.plan?{...row,scenario:rec.plan,verification:rec.run||null}:row;
+        });
+        downloadBlob(JSON.stringify({...state.report,rows:records}, null, 2), 'MVP_REPORT.json', 'application/json;charset=utf-8');
+      });
+
+      // Keyboard shortcuts: '/' for search, ArrowUp / ArrowDown for queue navigation, Escape to close inspector
+      document.addEventListener('keydown', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.getElementById('stats').open;
+
+        if (e.key === '/' && !isInput) {
+          e.preventDefault();
+          el.searchInput.focus();
+          el.searchInput.select();
+          return;
+        }
+
+        if (e.key === 'Escape') {
+          if (isInput) {
+            document.activeElement.blur();
+          } else {
+            el.inspector.classList.add('hidden');
+          }
+          return;
+        }
+
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !isInput) {
+          const visible = state.filteredRows.slice(0, MAX_VISIBLE_ROWS);
+          if (visible.length === 0) return;
+          e.preventDefault();
+          const idx = visible.findIndex(r => r.cve === state.selectedCve);
+          let nextIdx = idx;
+          if (e.key === 'ArrowDown') {
+            nextIdx = idx < visible.length - 1 ? idx + 1 : 0;
+          } else {
+            nextIdx = idx > 0 ? idx - 1 : visible.length - 1;
+          }
+          selectRow(visible[nextIdx].cve);
+        }
+      });
+
+      /* ========================================================================
+         BOOTSTRAP (TRY GET /demo ON FASTAPI, OTHERWISE BUILT-IN DEMO)
+         ======================================================================== */
+      async function bootstrap() {
+        updateSourceIndicator();
+        if (localServer) {
+          try {
+            const resp = await fetch('/demo');
+            if (resp.ok) {
+              const text = await resp.text();
+              if (text && text.trim()) {
+                originalDemo = text; state.rawText = text;
+              }
+            }
+          } catch (_) {
+            // Используется встроенный DEMO_DATA
+          }
+        }
+        await runAudit();
+      }
+
+      let originalDemo=state.rawText;
+      const byId=id=>document.getElementById(id),historyByCve=new Map();
+      function percent(n){return n>=.9995?'>99,9%':(100*n).toFixed(1).replace('.',',')+'%'}
+      function evidence(row,rec){
+        const pane=byId('evidencePane');
+        pane.hidden=false;
+        const parts=[['Компонент',row.parts.component,'#142b51'],['Давность',row.parts.date,'#6882ac'],['Метка ФС',row.parts.filesystem,'#265fe1']];
+        const terms=row.features.recognized_terms.map(escapeHtml).join(', ');
+        const run=rec.run;
+        const cases=run?.assertions?.length?run.assertions:rec.plan?.scenario;
+        pane.innerHTML='<div class="eh"><b>Приоритет проверки &nbsp;·&nbsp; '+row.tier+'</b><span class="mono">'+escapeHtml(row.cve)+' &nbsp; / &nbsp; '+row.score+' из 100</span></div>'+
+          '<div class="piece">'+parts.map(([k,v,c])=>'<div style="width:'+v+'%;background:'+c+'"></div>').join('')+'</div>'+
+          parts.map(([k,v,c])=>'<span class="unit"><i style="background:'+c+'"></i>'+k+' +'+v+'</span>').join('')+
+          '<div class="tests">'+(cases?.length?'<div class="eh"><b>Тесты парсера</b><span class="mono">'+(run?.assertions?.length?'Пройдено '+run.assertions_passed+' / '+cases.length:'План')+'</span></div>'+
+          cases.map(t=>'<span>'+escapeHtml(t.case)+' · '+escapeHtml(t.actual||t.expected)+'</span>').join('')+
+          '<p>Статусы относятся к учебным записям. Для CVE сохраняется статус REVIEW_REQUIRED.</p>':
+          '<b>Основание прогноза ML</b><p>'+(terms?'Слова из словаря модели · '+terms+'. Балл зависит только от трёх факторов выше.':'Нет распознанных слов или ML отключён. Дата и компонент сами по себе не определяют ФС.')+'</p>')+'</div>';
+      }
+      function shortState(row){
+        const r=historyByCve.get(row.cve);
+
+        if(r&&r.plan)return r.plan.guardrail.status==='PASSED'?'Готов':'Отклонён';
+        return row.tier?row.tier+' · —':'—'
+      }
+      async function request(path,obj){
+        if(!localServer)throw Error('Запустите локальный FastAPI.');
+        const res=await fetch(path,obj?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)}:{});
+        const json=await res.json();
+        if(!res.ok)throw Error(typeof json.detail==='string'?json.detail:'Проверьте входные параметры.');
+        return json
+      }
+      function attachProbePanel(panel, aid, row){
+        panel.innerHTML='<summary>Метаданные файла · C99</summary><div class="fields">'+
+          '<p class="tiny">Статическая проверка на учебных данных. Программа не запускается.</p>'+
+          '<div class="h"><label for="cField">Профиль</label><select id="cField">'+
+          '<option value="">По выбранной CVE</option>'+
+          '<option value="ext4_journal_metadata_probe">ext4 · метаданные</option>'+
+          '<option value="f2fs_checkpoint_extent_probe">F2FS · контрольная точка</option>'+
+          '<option value="erofs_ro_image_probe">EROFS · образ</option>'+
+          '<option value="vold_mount_policy_probe">vold · каталог</option>'+
+          '<option value="vfs_boundary_probe">VFS · границы файла</option>'+
+          '<option value="generic_fs_probe">Общий профиль ФС</option></select></div>'+
+          '<div class="h"><label for="cMode">Режим C99</label><select id="cMode">'+
+          '<option value="rules">Правила</option><option value="llm">Локальная LLM</option>'+
+          '<option value="hybrid">Правила + LLM</option>'+
+          '<option value="dry-run">Предпросмотр</option><option value="policy_test">Контроль блокировки</option></select></div>'+
+          '<button type="button" id="cBuild" class="btn-secondary">Показать C99</button>'+
+          '<div id="cReport" hidden><div class="h"><b>C-Guardrail</b><span id="cBadge"></span></div>'+
+          '<div class="lab-checks" id="cRules"></div><div class="tiny" id="cReason"></div>'+
+          '<div class="lab-hash" id="cHash"></div><b id="cFilename"></b><pre tabindex="0" id="cSource"></pre>'+
+          '<button type="button" id="cSyntax" class="btn-secondary">Проверить синтаксис</button></div>'+
+          '<div class="tiny" id="cMessage" role="status"></div></div>';
+        const get=id=>panel.querySelector('#'+id);
+        const build=get('cBuild'),mode=get('cMode'),field=get('cField'),report=get('cReport'),
+          syntax=get('cSyntax'),msg=get('cMessage');
+        let current=null;
+        function clear(){current=null;report.hidden=true;msg.textContent=''}
+        function busy(wait){
+          build.disabled=mode.disabled=field.disabled=wait;
+          syntax.disabled=wait||!current?.c_code||current.status!=='PASSED'||
+            ['policy_test','dry-run'].includes(current.requested_mode);
+        }
+        field.onchange=mode.onchange=clear;
+        build.onclick=async()=>{
+          clear();busy(true);msg.textContent='Подготовка C99…';
+          try{
+            const selection=field.value?{template:field.value}:{audit_id:aid,cve_id:row.cve};
+            current=await request('/research/trigger',{artifact_kind:'c_probe',mode:mode.value,...selection});
+            const gate=current.guardrail,allowed=gate.status==='PASSED';
+            get('cBadge').className='flag '+(allowed?'pass':'block');
+            get('cBadge').textContent=gate.status;
+            const labels=['Сеть','Процессы','Запись','Привилегии','Шаблон и путь'];
+            get('cRules').replaceChildren(...gate.rules.map((rule,i)=>{
+              const chip=document.createElement('span');
+              chip.className=rule.passed?'pass':'block';chip.title=rule.id;
+              chip.textContent=(rule.passed?'✓ ':'× ')+labels[i];return chip;
+            }));
+            get('cReason').textContent=current.trigger_class+' · '+current.source+
+              ' · попыток LLM '+current.iterations+' '+current.reason;
+            get('cHash').textContent='SHA-256 · '+gate.sha256;
+            get('cSource').textContent=current.c_code??('Код отклонён. Нарушения — '+gate.violations.join(', '));
+            get('cFilename').textContent=allowed&&mode.value!=='dry-run'?'diag_trigger.c':'Превью без сохранения';
+            report.hidden=false;msg.textContent='';
+          }catch(e){msg.textContent=e.message}finally{busy(false)}
+        };
+        syntax.onclick=async()=>{
+          busy(true);msg.textContent='Проверка синтаксиса…';
+          try{
+            const result=await request('/research/verify',{artifact_kind:'c_probe',trigger_id:current.trigger_id});
+            msg.textContent=({passed:'Синтаксис проверен. Код не запускался.',failed:'Проверка не пройдена. Проверьте компилятор и заголовки.',
+              skipped_no_compiler:'Проверка пропущена. GCC и Clang не найдены.'})[result.syntax_check];
+          }catch(e){msg.textContent=e.message}finally{busy(false)}
+        };
+      }
+      function drawReview(row){
+        const node=byId('review');
+        if(!row.tier||!state.report.audit_id||state.engine!=='fastapi'){
+          byId('evidencePane').hidden=true;
+          node.innerHTML='<div class="notice">Автономный просмотр. Запустите локальный FastAPI для классификации и проверки планов.</div>';return
+        }
+        const aid=state.report.audit_id;
+        if(!historyByCve.has(row.cve))historyByCve.set(row.cve,{method:'rules',box:byId('sbDefault').value,example:'signal'});
+        const rec=historyByCve.get(row.cve),plan=rec.plan,run=rec.run,fs=row.fs_relevance;
+        const pred=Object.entries(fs.probabilities).sort((a,b)=>b[1]-a[1]);
+        const route=row.research_route;
+        const prefix=rec.lab?'/research':'';
+        const lab=route?'<section class="lab-panel"><label><input type="checkbox" id="lab"> Research Contour (Diploma Core)</label>'+
+          '<dl><dt>Тема</dt><dd>'+escapeHtml(route.fs)+' · '+escapeHtml(route.fs_source)+(route.confidence===null?'':' · '+percent(route.confidence))+'</dd>'+
+          '<dt>Тесты</dt><dd>'+escapeHtml(route.trigger_class)+'</dd></dl>'+
+          '<div class="lab-endpoint">'+escapeHtml(state.report.research_endpoint||'Адрес модели отклонён')+'</div>'+
+          '<button id="labStats" class="btn-secondary">Метрики исследования</button></section>':'';
+        const researchMode=rec.lab?'<option value="policy_test">Контроль блокировки</option>':'';
+        const policy=rec.lab && plan?'<div class="lab-checks">'+plan.policy_rules.map((rule,i)=>
+          '<span class="'+(rule.passed?'pass':'block')+'" title="'+escapeHtml(rule.id)+'">'+
+          (rule.passed?'✓ ':'× ')+['Формат','Количество','Словарь','Уникальность','JSON'][i]+'</span>').join('')+'</div>'+
+          '<div class="lab-hash">SHA-256 · '+escapeHtml(plan.guardrail.sha256)+'</div>':'';
+        const ok=plan && plan.guardrail.status==='PASSED';
+        node.innerHTML='<div class="h phase">01 &nbsp; ML-анализ<span class="flag">'+row.tier+'</span></div>'+
+        '<div class="h"><span>Тема · '+escapeHtml(fs.label==='unknown'?'нет данных':fs.label)+'</span><span class="tiny">'+({explicit:'Метка ФС',ml:'ML · учебная модель',abstain:'Модель воздержалась'})[fs.source]+'</span></div>'+
+        (pred.length?'<details><summary>Оценки ML · '+escapeHtml(pred[0][0])+' '+percent(pred[0][1])+'</summary><pre>'+escapeHtml(JSON.stringify(fs.probabilities,null,2))+'</pre><p class="tiny">Учебные данные. Оценки не меняют итоговый балл.</p></details>':'')+
+        '<details><summary>Признаки и оценка приоритета</summary><pre>'+escapeHtml(JSON.stringify(row.features,null,2))+'</pre><p class="tiny">Прогноз приоритета · '+escapeHtml(row.priority_ml.label)+' · учебная модель. В очереди действует правило '+row.tier+'.</p></details>'+
+        lab+(rec.lab?'<details class="c-lab" id="cLab"></details>':'')+'<div class="phase">02 &nbsp; Диагностический сценарий</div>'+
+        '<div class="h"><label for="method">Источник</label><select id="method"><option value="rules">Правила</option><option value="llm">Локальная LLM</option><option value="hybrid">Правила + LLM</option><option value="dry-run">Предпросмотр</option>'+researchMode+'</select></div>'+
+        '<button id="generate" class="btn-secondary">Сформировать сценарий</button>'+
+        (plan?'<div class="h"><span>'+(rec.lab?'JSON Guardrail':'Guardrail')+' · '+escapeHtml(plan.source)+'</span><span class="flag '+(ok?'pass':'block')+'">'+escapeHtml(plan.guardrail.status)+'</span></div>'+
+        policy+(plan.plan.reason?'<div class="tiny">'+escapeHtml(plan.plan.reason)+'</div>':'')+
+        '<div class="tiny">'+escapeHtml(plan.model)+' · попыток LLM '+plan.iterations+'</div>'+
+        (ok?'<div class="result">'+escapeHtml(plan.hypothesis)+'<br>Тесты · '+escapeHtml(plan.scenario.map(t=>t.case).join(', '))+'</div>':'')+
+        '<details '+(rec.lab?'open':'')+'><summary>'+(plan.prompt_preview?'Запрос к модели':'JSON сценария')+'</summary><pre id="preview"></pre>'+
+        (rec.lab?'<button type="button" class="btn-secondary" id="copyScenario">Копировать JSON</button>':'')+'</details>':'')+
+        '<div class="phase">03 &nbsp; Проверка парсера</div><div class="h"><label for="box">Данные</label><select id="box"><option value="mock">Учебный прогон</option><option value="log_import">Импорт журнала</option><option value="cuttlefish_stub">Cuttlefish · заглушка</option></select></div>'+
+        '<select aria-label="Учебный сценарий" id="example"><option value="signal">Маркер KASAN</option><option value="kfence">KFENCE</option><option value="ext4">EXT4</option><option value="f2fs">F2FS</option><option value="erofs">EROFS</option><option value="bug">BUG</option><option value="patched">Учебная отметка о патче</option><option value="clean">Завершено без маркера</option><option value="ambiguous">Неполная запись</option><option value="error">Пустой журнал</option></select>'+
+        '<textarea id="log" maxlength="65536" placeholder="Обезличенный фрагмент журнала до 64 КиБ"></textarea>'+
+        '<button id="verify" class="btn-primary">Запустить проверку</button><div class="tiny" id="explain"></div>'+
+        '<div role="status" id="msg" class="tiny"></div><div id="outcome"></div>';
+        if(plan){
+          const preview=rec.lab?(plan.prompt_preview||plan.policy_preview||
+            (ok?JSON.parse(plan.guardrail.sanitized_preview):{violations:plan.guardrail.violations})):plan;
+          byId('preview').textContent=JSON.stringify(preview,null,2);
+          if(rec.lab)byId('copyScenario').onclick=()=>{
+            byId('copyScenario').textContent=copyTextSafe(byId('preview').textContent)?'Скопировано':'Выделите текст вручную';
+          };
+        }
+        byId('method').value=rec.method;byId('box').value=rec.box;byId('example').value=rec.example;
+        function paint(){
+          if(route)byId('lab').disabled=!!rec.busy;
+          const mock=rec.box==='mock';
+          byId('log').hidden=rec.box!=='log_import';byId('example').hidden=!mock;
+          byId('explain').textContent=mock?'Симуляция на учебных данных. Не проверяет CVE на устройстве.':'Только разбор текста. Подключение к эмулятору не выполняется.';
+          byId('verify').disabled=!ok||['dry-run','policy_test'].includes(plan?.requested_mode)||!!rec.busy;
+          for(const key of ['generate','box','method','example','log'])byId(key).disabled=!!rec.busy;
+          byId('msg').textContent=rec.busy?'Обработка…':(rec.err||'');
+          const r=rec.run; evidence(row,rec);
+          byId('outcome').innerHTML=r?'<div class="notice"><div class="h"><b>'+(r.simulated?'СИМУЛЯЦИЯ':rec.box==='log_import'?'ИМПОРТ':'ЗАГЛУШКА')+'</b><span class="flag sim">'+escapeHtml(r.verdict)+'</span></div>'+escapeHtml(r.reason)+(r.assertions.length?'<br>Тесты парсера · '+r.assertions_passed+' из '+r.assertions.length:'')+'<br>Маркер · '+escapeHtml(r.kernel_signal_primary||'—')+' &nbsp; '+(r.duration_sec*1000).toFixed(3)+' мс<br><button id="saveRun" class="btn-secondary">Скачать артефакты JSON</button></div>':'';
+          if(r)byId('saveRun').onclick=async()=>{try{const a=await request(prefix+'/runs/'+r.run_id);downloadBlob(JSON.stringify(a,null,2),r.run_id+'.json','application/json')}catch(e){byId('msg').textContent=e.message}};
+          for(const tr of el.tableBody.querySelectorAll('tr'))if(tr.dataset.cve===row.cve){tr.querySelector('.review-cell').textContent=shortState(row);tr.lastElementChild.textContent=r?.verdict||'—'}
+        }
+        if(route){
+          byId('lab').checked=!!rec.lab;
+          byId('lab').onchange=e=>{
+            rec.lab=e.target.checked;if(rec.method==='policy_test')rec.method='rules';rec.run=rec.plan=rec.err=null;drawReview(row)
+          };
+          byId('labStats').onclick=()=>stats(false,true);
+          if(rec.lab){
+            byId('generate').textContent=rec.method==='policy_test'?'Проверить блокировку':'Сформировать тесты парсера';
+            attachProbePanel(byId('cLab'),aid,row);
+            byId('verify').textContent='Проверить сценарий';
+          }
+        }
+        byId('method').onchange=e=>{rec.method=e.target.value;rec.plan=rec.run=rec.err=null;drawReview(row)};
+        for(const name of ['box','example'])byId(name).onchange=e=>{rec[name]=e.target.value;rec.run=rec.err=null;paint()};
+        byId('log').oninput=()=>{rec.run=null;paint()};
+        async function act(isPlan){
+          rec.busy=true;rec.err='';rec.run=null;paint();
+          try{
+            if(isPlan){rec.plan=null;rec.plan=await request(prefix+'/trigger',{cve_id:row.cve,audit_id:aid,mode:rec.method,max_iterations:2})}
+            else rec.run=await request(prefix+'/verify',{cve_id:row.cve,trigger_id:plan.trigger_id,sandbox_mode:rec.box,fixture:rec.example,log:rec.box==='log_import'?byId('log').value:''});
+          }catch(e){rec.err=e.message}
+          rec.busy=false;
+          if(state.report?.audit_id===aid){
+            if(state.selectedCve===row.cve){
+              drawReview(row);
+              if(rec.run)byId('saveRun').scrollIntoView({block:'nearest'});
+            }
+            else applyFiltersAndRender(false);
+          }
+        }
+        byId('generate').onclick=()=>act(true);byId('verify').onclick=()=>act(false);paint();
+      }
+      byId('sbDefault').onchange=()=>{
+        for(const rec of historyByCve.values()){if(!rec.busy){rec.box=byId('sbDefault').value;rec.run=null}}
+        if(state.report)applyFiltersAndRender(false)
+      };
+      async function stats(ml,research=false){
+        try{
+          const m=await request(ml?'/ml/status':research?'/research/metrics':'/metrics'), a=m.metrics;
+          const pct=v=>v==null?'—':(100*v).toFixed(1)+'%';
+          const summary=items=>'<div class="summary">'+items.map(([k,v])=>'<span>'+escapeHtml(k)+'<b>'+escapeHtml(String(v))+'</b></span>').join('')+'</div>';
+          const table=rows=>'<table>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+escapeHtml(String(v))+'</td>').join('')+'</tr>').join('')+'</table>';
+          byId('statsTitle').textContent=ml?'Метрики ML · контрольная выборка':'Журнал экспериментов';
+          byId('statsText').textContent=ml?(a?'Модель темы · '+a.dataset+' · обучение '+a.training_size+' · проверка '+a.test_size:'Модель отключена или отчёт не соответствует весам.'):'Аудитов '+m.audits+' · учебные итоги не устанавливают статус CVE.';
+          byId('chart').innerHTML=ml?(a?summary([['Точность',pct(a.accuracy)],['Macro-F1',a.macro_f1.toFixed(3)],['Покрытие',pct(a.coverage)]])+
+            'Матрица ошибок · строки — разметка, столбцы — прогноз'+table([['Класс',...a.labels,'Отказ'],...a.confusion_matrix.map((r,i)=>[a.labels[i],...r])])+
+            '<p>Модель приоритета повторила правило в '+pct(a.priority.accuracy)+' случаев на '+a.priority.test_size+' примерах. Очередь использует исходный балл.</p>':''):
+            summary([['Сценарии',m.plans],['Проверки',m.runs],['Тесты',m.assertions_passed+' / '+m.assertions]])+
+            table([['Источник','Планы','Допуск','Проверки'],...Object.entries(m.by_source).map(([k,v])=>[k,v.plans,pct(v.pass_rate),v.runs])]);
+          if(!ml && m.recent?.length)byId('chart').innerHTML+='<p style="margin-top:14px">Последние события · UTC</p>'+table([['Время','Событие','CVE','Итог'],...m.recent.map(e=>[e.timestamp.slice(11,19),e.event,e.cve_id||'—',e.verdict||e.guardrail_status||'—'])]);
+          if(research){
+            byId('statsTitle').textContent='Research Contour · журнал и покрытие';
+            byId('chart').innerHTML+=summary([['Допуск',pct(m.pass_rate)],['Откаты',m.fallback_count],['Контроль политики',m.policy_test_count]])+
+              table([['Класс тестов','Сценарии'],...Object.entries(m.by_trigger_class)]);
+            const a=m.reference_asb;
+            byId('chart').innerHTML+='<p>Подвыборка ASB · прогнозов '+a.predictions+' из '+a.size+'. Явных меток '+a.explicit+'. '+escapeHtml(a.reason)+'</p>';
+          }
+          byId('statsBody').textContent=JSON.stringify(m,null,2);
+          byId('stats').querySelector('details').open=false;
+          byId('stats').showModal();
+          byId('saveStats').onclick=()=>downloadBlob(JSON.stringify(m,null,2),ml?'ml-status.json':'metrics.json','application/json')
+        }catch(e){showError(e.message)}
+      }
+      byId('metrics').onclick=()=>stats(false);
+      byId('mlMetrics').onclick=()=>stats(true);
+      byId('dismiss').onclick=()=>byId('stats').close();
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>
