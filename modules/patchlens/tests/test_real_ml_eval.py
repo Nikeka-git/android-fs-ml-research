@@ -156,6 +156,26 @@ class RealMLEvaluation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "word"):
                 split_dataset(rows)
 
+    def test_fallback_reason_only_when_chronology_fails(self):
+        records = examples()
+        for tied, forced, expected in (
+            (False, False, "chronological"),
+            (True, False, "stratified"),
+            (True, True, "stratified"),
+        ):
+            with self.subTest(tied=tied, forced=forced):
+                self.write_csv([dict(r, date="2025-01-01") for r in records] if tied else records)
+                run(self.out, self.registry, stratified=forced)
+                saved = json.loads((self.out / "real_ml_eval.json").read_bytes())
+                markdown = (self.out / "real_ml_eval.md").read_text(encoding="utf8")
+                self.assertEqual(saved["split_strategy"], expected)
+                if tied and not forced:
+                    self.assertIn("границы дат", saved["split_fallback_reason"])
+                    self.assertIn(saved["split_fallback_reason"], markdown)
+                else:
+                    self.assertNotIn("split_fallback_reason", saved)
+                    self.assertNotIn("Причина перехода", markdown)
+
     def test_tied_dates_stratification_and_seed(self):
         records = examples(9)
         for row in records:

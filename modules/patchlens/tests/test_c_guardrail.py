@@ -166,6 +166,30 @@ class ProbeStoreAndSynthesisTests(unittest.TestCase):
         self.addCleanup(env_patch.stop)
         return server
 
+    def test_card_permissions_reject_before_model_or_storage(self):
+        from research_trigger_engine.llm_client import synthesize_scenario
+
+        raw = (ROOT / "data/demo.json").read_bytes()
+        with patch("research_trigger_engine.llm_client._completion_raw") as request:
+            for flags in ({"verified": True}, {"generation_eligible": True},
+                          {"verified": False, "generation_eligible": True},
+                          {"verified": True, "generation_eligible": False},
+                          {"verified": 1, "generation_eligible": True},
+                          {"verified": True, "generation_eligible": "true"}):
+                with self.subTest(flags=flags):
+                    report = analyze(raw, date(2026, 12, 17))
+                    row = report["rows"][0]
+                    row.update(flags)
+                    aid = self.public.register(report, raw)
+                    self.store.bind(report)
+                    with self.assertRaisesRegex(ValueError, "generation denied"):
+                        self.store.create_probe("hybrid", aid=aid, cve=row["cve"])
+                    for card, route in (({"metadata": flags}, {}), ({}, flags)):
+                        with self.assertRaisesRegex(ValueError, "generation denied"):
+                            synthesize_scenario(card, route, artifact_kind="c_probe")
+            request.assert_not_called()
+        self.assertFalse((self.store.root / "plans").exists())
+
     def test_cve_bound_probe_routing_and_readback(self):
         plan = self.store.create_probe("rules", aid=self.aid, cve="CVE-2099-90002")
         self.assertEqual(plan["trigger_class"], "f2fs_checkpoint_extent_probe")
@@ -433,7 +457,7 @@ class ProbeStoreAndSynthesisTests(unittest.TestCase):
             run.return_value.returncode = 0
             result = check_probe_syntax(TEMPLATES["vold_mount_policy_probe"])
             self.assertEqual(result["syntax_check"], "passed")
-            self.assertEqual(run.call_args.args[0][1:], ["-std=c99", "-fsyntax-only", "-x", "c", "-"])
+            self.assertEqual(run.call_args.args[0][1:], ["-std=c99", "-Wall", "-Wextra", "-fsyntax-only", "-x", "c", "-"])
             self.assertFalse(run.call_args.kwargs["shell"])
             run.side_effect = subprocess.TimeoutExpired("gcc", 10)
             self.assertEqual(check_probe_syntax(TEMPLATES["ext4_journal_metadata_probe"])["syntax_check"], "failed")

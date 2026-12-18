@@ -332,6 +332,11 @@ def _experiment(rows, report):
     train, test, strategy = split_dataset(
         rows, min_test_per_class=report["min_test_per_class"], stratified=report["force_stratified"]
     )
+    if strategy == "stratified" and not report["force_stratified"]:
+        report["split_fallback_reason"] = (
+            f"Нет общей границы дат для {len(LABELS)} классов при доле теста 25–30%, "
+            f"минимуме 4 обучающих и {report['min_test_per_class']} тестовых CVE на класс."
+        )
     stripped_test = [ablation_names_removed(r) for r in test]
     original, features = _fit(train)
     ablated, reduced_features = _fit([ablation_names_removed(r) for r in train])
@@ -406,6 +411,8 @@ def _markdown(report):
         lines.append(report["recommendation"])
         return "\n".join(lines) + "\n"
 
+    if "split_fallback_reason" in report:
+        lines.extend([f"Причина перехода к стратификации — {report['split_fallback_reason']}", ""])
     results = report["results"]
     runs = [
         ("ML · исходный текст", results["original"]),

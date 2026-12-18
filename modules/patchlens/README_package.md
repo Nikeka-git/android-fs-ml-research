@@ -1,63 +1,57 @@
-# PatchLens Dataset Verification Package (`patchlens_dataset_pkg.zip`)
+# PatchLens v4 · комплект воспроизводимости
 
-Пакет предназначен для ветки `patchlens/research-contour` репозитория `android-fs-ml-research` (Defensive-Only / Air-Gap). Он не меняет `models/fs.json` и `data/training.json` и не содержит ключей API или секретов.
+В релизном ZIP сохранена структура репозитория. Реестр лежит в `data/exploit_registry.csv` на верхнем уровне. Пути ниже отсчитываются от `modules/patchlens/`. Архив содержит текущие отчёты 03. Отчёты 01 и 02 остаются локальными историческими источниками. В корне архива находится `SHA256SUMS.txt`.
 
-## Состав пакета (`modules/patchlens/`)
-- `schemas/cve_card.schema.json` — полная JSON Schema Draft 2020-12 для карточек CVE.
-- `scripts/verify_nvd_batch.py` — пакетная онлайн-верификация CVE через NVD API 2.0 (запускать вне Air-Gap).
-- `scripts/apply_verification.py` — офлайн-применение `nvd_verification_dump.json` и `patches/cve_fixes.json` к `data/annotations/*.json` с проверкой `MIN_SUPPORT = 8 x 5 = 40`.
-- `scripts/make_package.py` — повторная локальная сборка `patchlens_dataset_pkg.zip` с выводом SHA-256.
-- `patches/cve_fixes.json` — 7 правок по итогам ревизии 11 CVE.
-- `patches/unverified_cves.txt` — список 39 неверифицированных CVE (`28` train + `11` test из `real-ml-01`).
-- `patches/pipeline_changes.md` — инструкции и `grep`-проверки для правок `router.py`, `templates.py`, `eval_real_ml.py`, `.gitignore`, `check_git.py`, `check.py`.
-- `CHECKLIST.md` — контрольный список перед финальным `eval_real_ml.py`.
-- `docs/VKR_formulation.md` — готовая формулировка для Главы 4 ВКР.
+## Состав проверенной выборки
 
-## Как распаковать
-Из корня репозитория `android-fs-ml-research`:
+В `data/annotations/real_50_cards.json` после пополнения 52 уникальные карточки. Из них 49 отмечены `verified=true`. В карантине три ID со статусом `unverified_placeholder` — CVE-2023-52497, CVE-2023-42535 и CVE-2026-45531. У всех 52 записей `generation_eligible=false`. Верификация для классификации не даёт разрешения на генерацию.
 
-```powershell
-Expand-Archive -Path .\patchlens_dataset_pkg.zip -DestinationPath . -Force
-```
+| Класс | Всего | verified=true | Карантин | Не хватает до 8 |
+|---|---:|---:|---:|---:|
+| ext4 | 10 | 10 | 0 | 0 |
+| F2FS | 10 | 10 | 0 | 0 |
+| EROFS | 10 | 9 | 1 | 0 |
+| vold | 6 | 4 | 2 | 4 |
+| other | 16 | 16 | 0 | 0 |
 
-Файлы разложатся напрямую в `modules/patchlens/...`.
+Класс vold требует прямого указания на демон Android в описании или подтверждения компонента `platform/system/vold` по источнику исправления. Упоминание внешнего накопителя и унаследованные пути сами по себе недостаточны.
 
-Архив содержит инструменты и список ID. Файлы карточек и дамп NVD поставляются отдельно. Повторная сборка через `python scripts/make_package.py` из каталога модуля создаёт ZIP в корне репозитория.
+[CVE-2021-0487](https://nvd.nist.gov/vuln/detail/CVE-2021-0487) относится к CalendarDebugActivity.java и наложению интерфейса при экспорте календаря (CWE-1021). Карточка перенесена в `other`, обе старые подсказки путей удалены, `trigger_class` заменён на `generic_fs_probe`. По описаниям из кэша NVD в `other` перенесены также CVE-2022-39883, CVE-2024-20847 и CVE-2026-45528 (StorageManagerService), CVE-2024-43089 (MediaProvider), CVE-2024-43093 (ExternalStorageProvider). Это решения по тематике классификации. Прямое участие демона в этих записях не подтверждено.
 
-## Порядок запуска
+После пересмотра остались [CVE-2011-1823](https://nvd.nist.gov/vuln/detail/CVE-2011-1823) и [CVE-2018-9559](https://source.android.com/docs/security/bulletin/2018-12-01). Добавлены [CVE-2018-9445](https://nvd.nist.gov/vuln/detail/CVE-2018-9445) по [бюллетеню Android](https://source.android.com/docs/security/bulletin/2018-08-01) и [CVE-2023-21178](https://nvd.nist.gov/vuln/detail/CVE-2023-21178) по [записи Android OSV](https://osv.dev/vulnerability/PUB-A-140762419). В трёх описаниях ext4 оставлены заголовки исправлений без команд воспроизведения (CVE-2023-53101, CVE-2024-40955, CVE-2024-49880).
 
-### 1. Онлайн-этап (вне Air-Gap)
-```powershell
-cd modules\patchlens
-$env:NVD_API_KEY = "<ваш-ключ-NVD-или-оставьте-пустым>"
-python scripts/verify_nvd_batch.py --input patches/unverified_cves.txt --output nvd_verification_dump.json
-```
+## Результаты по версиям
 
-### 2. Офлайн-этап (в контуре Air-Gap)
-Перенесите `nvd_verification_dump.json` в `modules/patchlens/`, примените правки к карточкам в `data/annotations/`:
+### Учебная проверка synthetic_demo
 
-```powershell
-cd modules\patchlens
-python scripts/apply_verification.py `
-  --dump nvd_verification_dump.json `
-  --annotations-dir data/annotations `
-  --fixes patches/cve_fixes.json `
-  --schema schemas/cve_card.schema.json
-```
+В `reports/ml_metrics.json` для softmax_v3 при обучении на 60 и проверке на 20 учебных примерах получены Accuracy 0.85, Macro-F1 0.89286, Coverage 0.90. Эти показатели относятся к искусственным данным.
 
-Вручную подтвердите `description`/`path_hints` для `CVE-2023-52497` (коммит kernel.org) и `path_hints` для `CVE-2026-45531` (AOSP `A-508645975`), затем внесите правки из `patches/pipeline_changes.md`.
+### Архивный real-ml-01
 
-### 3. Финальный пересчёт и проверки
-```powershell
-cd modules\patchlens
-python -m experiments.eval_real_ml `
-  --registry ../../data/exploit_registry.csv `
-  --extra-json data/annotations `
-  --min-test-per-class 1 `
-  --out results/real-ml-02/chronological
+В `results/real-ml-01/chronological/real_ml_eval.json` на первоначальных метках зафиксирована Accuracy 0.92857 (13 из 14), Macro-F1 0.97778. Эти показатели предшествуют пересмотру меток.
 
-python -m unittest discover -s tests -v
+### Предварительный real-ml-02
+
+В обоих отчётах `results/real-ml-02/{chronological,stratified}/real_ml_eval.json` фактическая стратегия — `stratified`, 34 примера для обучения и 13 для теста. Получены Accuracy 0.61538 (8 из 13), Macro-F1 0.54333 и Coverage 0.92308. Разбиения совпали. Независимого хронологического результата в этой версии нет. CVE-2021-0487 входила в тест со старой меткой vold.
+
+### Текущий real-ml-03
+
+Оба отчёта `results/real-ml-03/{chronological,stratified}/real_ml_eval.json` имеют статус **INSUFFICIENT_CLASS_SUPPORT**. При `--require-verified` осталось четыре записи vold при минимуме восемь. Указан seed 42. Разбиение не выполнялось, `split_strategy=null`, train/test 0/0, результаты пусты. Причины отката нет, поскольку выбор стратегии ещё не начался. Для исходной модели, двух абляций и двух вариантов regex метрики не вычислялись. Нули размеров выборок не означают нулевую точность.
+
+SHA-256 нормализованных данных — `f7468f644f29dc3d714f6b7dfd8fa7a1253d33acf24a483c479d6ba87eb702d1`. Для итоговой оценки нужны ещё четыре уникальных подтверждённых примера vold. После дополнения следует повторить оба режима с тем же порогом и проверить фактическую стратегию.
+
+## Как повторить проверку
+
+В распакованной копии установите зависимости из `requirements-ci.txt`, включая `requirements.txt`. Из каталога `modules/patchlens/` выполните команды ниже. Они сохранят новые результаты отдельно от отчётов релиза.
+
+~~~sh
+python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations --require-verified --min-test-per-class 1 --out results/repeat/chronological
+python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations --require-verified --stratified --out results/repeat/stratified
 python -m tools.check
-cd ../..
-python -I modules/patchlens/tools/check_git.py
-```
+python -m unittest discover -s tests -v
+python -m ruff check --no-cache --target-version py311 --select E9,F .
+~~~
+
+Если хронология недостижима при достаточном числе примеров, `split_fallback_reason` попадёт в JSON и объяснение появится в Markdown. При явном запросе стратификации такого поля нет. Для полного исторического теста нужен внешний `data/asb.json` с SHA-256 из `data/README.md`. При его отсутствии допускается один пропуск. В репозитории дополнительно выполните из корня `python -I modules/patchlens/tools/check_git.py`. Эта команда требует Git и индекса.
+
+В `reports/` лежат отдельные протоколы полного запуска, запуска без внешнего снимка и проверки синтаксиса в WSL. Модель `models/fs.json` и исходный `data/training.json` сверены по SHA-256. Исторический `patches/unverified_cves.txt` относится к ранней ревизии. Текущий карантин определяют поля карточек. Скрипт `scripts/make_package.py` собирает отдельный пакет инструментов верификации.

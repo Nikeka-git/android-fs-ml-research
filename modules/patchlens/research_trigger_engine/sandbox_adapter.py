@@ -33,7 +33,7 @@ def check_probe_syntax(code: str) -> dict:
         try:
             with TemporaryDirectory() as tmp:
                 result = subprocess.run(
-                    [os.path.abspath(compiler), "-std=c99", "-fsyntax-only", "-x", "c", "-"],
+                    [os.path.abspath(compiler), "-std=c99", "-Wall", "-Wextra", "-fsyntax-only", "-x", "c", "-"],
                     input=code.encode("utf-8"), timeout=10, shell=False, cwd=tmp, env=env,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
                 )

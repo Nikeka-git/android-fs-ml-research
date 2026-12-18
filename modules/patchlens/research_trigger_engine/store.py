@@ -27,7 +27,16 @@ class ResearchStore(Store):
             route = route_cve(row)
             route.pop("path_hints", None)
             row["research_route"] = route
-            rows[row["cve"]] = {k: row[k] for k in ("cve", "filesystems", "research_route")}
+            bound = {k: row[k] for k in ("cve", "filesystems", "research_route")}
+            # Retain permission flags through projection, without persisting raw card metadata.
+            for key in ("verified", "generation_eligible"):
+                if key in row:
+                    bound[key] = row[key] is True
+            for field in ("metadata", "meta"):
+                if isinstance(row.get(field), dict):
+                    bound[field] = {k: row[field][k] is True for k in ("verified", "generation_eligible")
+                                    if k in row[field]}
+            rows[row["cve"]] = bound
         ctx = {"audit_id": aid, "sha256": report["sha256"], "filters": report["components"],
                "as_of": report["as_of"]}
         with self.lock:

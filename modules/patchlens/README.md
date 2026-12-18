@@ -51,7 +51,7 @@ python -m uvicorn asb_audit.web:app --host 127.0.0.1 --port 8000 --no-access-log
 
 ## Режимы и тесты
 
-Ветка содержит **114 тестов**. Для полного прогона подготовьте демо через `python -m tools.prepare` и поместите локальный исторический снимок в `data/asb.json`. При его отсутствии `tools.check` допускает пропуск одного теста исторических данных.
+Ветка содержит **116 тестов**. Для полного прогона подготовьте демо через `python -m tools.prepare` и поместите локальный исторический снимок в `data/asb.json`. При его отсутствии `tools.check` допускает пропуск одного теста исторических данных.
 
 Выполняйте команды проверки из папки модуля после активации окружения. В Windows без активации замените python на `& $python` из первого блока.
 
@@ -66,13 +66,13 @@ python -m tools.check
 
 ## Офлайн-оценка на размеченных CVE
 
-[experiments/eval_real_ml.py](experiments/eval_real_ml.py) обучает тематический классификатор в памяти. Для запуска из `modules/patchlens/` нужны корневой реестр `../../data/exploit_registry.csv` и, для примера ниже, локальный файл `data/annotations.real.json`. Поддерживаются одна карточка, массив, словарь по CVE и каталог `data/annotations/`. Для каталога, файлов `*.real.json` и карточек с полями верификации действует строгий режим. Допускаются только `verified: true` со статусом, отличным от `unverified_placeholder`. Канонические JSON-карточки можно хранить в Git после ревью. Локальные дампы и результаты исключены.
+[experiments/eval_real_ml.py](experiments/eval_real_ml.py) обучает тематический классификатор в памяти. Для запуска из `modules/patchlens/` нужны корневой реестр `../../data/exploit_registry.csv` и каталог `data/annotations/`. Поддерживаются одна карточка, массив, словарь по CVE и каталог `data/annotations/`. Для каталога, файлов `*.real.json` и карточек с полями верификации действует строгий режим. Допускаются только `verified: true` со статусом, отличным от `unverified_placeholder`. Канонические JSON-карточки можно хранить в Git после ревью. Локальные дампы и результаты исключены.
 
 У старых аннотаций без этих полей можно явно потребовать проверку флагом `--require-verified`. Для принудительной стратификации есть `--stratified`. В отчёте проверьте `verification_mode`, `skipped_unverified` и `class_shortfall`. Подробности приведены в [описании пакета](README_package.md).
 
 ~~~sh
-python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations.real.json --out results/eval-default
-python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations.real.json --min-test-per-class 1 --out results/eval-time
+python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations --require-verified --out results/eval-default
+python -m experiments.eval_real_ml --registry ../../data/exploit_registry.csv --extra-json data/annotations --require-verified --min-test-per-class 1 --out results/eval-time
 ~~~
 
 Для каждого из пяти классов нужны минимум восемь размеченных CVE с текстом. При нехватке данных отчёт содержит `INSUFFICIENT_CLASS_SUPPORT` и дефицит по классам. При достаточной разметке скрипт ищет общую границу дат, затем при необходимости применяет стратификацию с `seed=42`. Вторая команда допускает один тестовый пример класса при выборе границы. Фактический метод указан в `split_strategy`.
@@ -111,7 +111,7 @@ python -m experiments.research_demo --out results/c99-qwen-01 --c-probe --local-
 
 Флаг `--c-probe` добавляет к проверкам парсера пять учебных CVE из `data/bundle.demo.json`. С флагом `--local-llm` каждый пример проходит через `rules`, `llm` и `hybrid`. Сравните запрошенный `mode` и фактический `source` в `<out>/research/c_probe_comparison.json`. Строки `fallback` показывают использование резервного шаблона. Для оценки ответов модели отбирайте `local_llm` и `hybrid` и проверяйте `status` и `syntax_check`. Сводка находится в блоке `c_probes` файла `<out>/research/research_metrics.json`.
 
-После допуска компилятор Clang или GCC проверяет текст с `-std=c99 -fsyntax-only`. Для этого нужны совместимые заголовки Linux и компилятор в PATH процесса Python. При отсутствии компилятора результат — `skipped_no_compiler`. В Windows приложение не подключается к WSL автоматически.
+После допуска компилятор Clang или GCC проверяет текст с `-std=c99 -Wall -Wextra -fsyntax-only`. Для этого нужны совместимые заголовки Linux и компилятор в PATH процесса Python. При отсутствии компилятора результат — `skipped_no_compiler`. В Windows приложение не подключается к WSL автоматически.
 
 В `audit_trail.jsonl` события `c_probe` и `c_probe_verify` связаны по `trigger_id`. Для `dry-run` и `policy_test` сохраняются только метаданные создания. [Пять правил C-Guardrail, исключение для vold и метрики](docs/architecture.md#статические-примеры-c99).
 

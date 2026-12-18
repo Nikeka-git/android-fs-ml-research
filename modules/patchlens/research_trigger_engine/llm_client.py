@@ -141,8 +141,22 @@ def synthesize_scenario(row, route, mode="rules", max_iterations=2, *,
     return result
 
 
+def require_probe_eligibility(*sources):
+    """A marked card must explicitly permit generation. Unmarked demo rows stay compatible."""
+    for data in sources:
+        if not isinstance(data, dict):
+            continue
+        flags = ("verified", "generation_eligible")
+        if any(key in data for key in flags):
+            missing = [key for key in flags if data.get(key) is not True]
+            if missing:
+                reason = "C99 generation denied: expected boolean true for " + ", ".join(missing)
+                raise ValueError(reason)
+
+
 def _synthesize_c_probe(row, route, template, mode, max_iterations):
     """Synthesize a read-only C99 diagnostic probe via local Qwen + C-Guardrail."""
+    require_probe_eligibility(row, route, (row or {}).get("metadata"), (row or {}).get("meta"))
     from .c_guardrail import check_c_guardrail
     from .code_extractor import extract_c_code
     from .templates import TEMPLATES, VOLD_METADATA_ONLY, policy_violation_sample, resolve_template_name
