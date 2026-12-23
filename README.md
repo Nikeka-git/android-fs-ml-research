@@ -47,7 +47,9 @@
 <details>
 <summary><b>Официальная тема дипломной работы</b></summary>
 
-Development of a Machine Learning-Based Exploit analysis Module for Various Android OS File Systems
+Разработка модуля генерации эксплойтов для различных файловых систем ОС Android с применением методов машинного обучения
+
+Development of a Machine Learning-Based Exploit Generation Module for Various Android OS File Systems
 
 Официальная тема сохранена. Уточнение цели и границы текущего этапа описаны в [спецификации исследования](docs/project-scope.md). Совместный Assignment 3 также описывает текстовый прототип и план будущего ACK-исследования; его заявленные результаты учитываются отдельно от новых проверок репозитория.
 
