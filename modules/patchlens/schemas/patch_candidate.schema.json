@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PatchLens offline patch candidate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "commit_id", "file", "function", "diff", "description", "date", "fixes",
+    "cve", "subsystem_hint", "route", "generation_eligible", "source_kind"
+  ],
+  "properties": {
+    "commit_id": {"type": "string", "pattern": "^(unknown|[0-9a-fA-F]{7,64})$"},
+    "file": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "^[^/\\\\:\\u0000][^\\\\:\\u0000]*$"},
+    "function": {"type": "string", "minLength": 1, "maxLength": 512},
+    "diff": {"type": "string", "minLength": 1, "maxLength": 65536, "pattern": "^[^\\u0000]+$"},
+    "description": {"type": "string", "maxLength": 2048},
+    "date": {
+      "oneOf": [
+        {"const": "unknown"},
+        {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date"}
+      ]
+    },
+    "fixes": {
+      "type": "array", "maxItems": 128, "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 512}
+    },
+    "cve": {
+      "type": "array", "maxItems": 128, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^CVE-[0-9]{4}-[0-9]{4,12}$"}
+    },
+    "subsystem_hint": {"enum": ["ext4", "F2FS", "EROFS", "vold", "other"]},
+    "generation_eligible": {"const": false, "default": false},
+    "source_kind": {"enum": ["local_git", "unified_diff", "json_snapshot"]},
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm", "fs_relevance", "route_source", "confidence",
+        "path_hints", "rule_score_contribution"
+      ],
+      "properties": {
+        "algorithm": {"enum": ["route_cve", "softmax_v3"]},
+        "rule_score_contribution": {"const": 0},
+        "fs_relevance": {"enum": ["ext4", "F2FS", "EROFS", "vold", "other", "unknown"]},
+        "route_source": {"enum": ["explicit", "ml", "abstain"]},
+        "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "path_hints": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"type": "string"}},
+        "fs": {"type": "string"},
+        "profile": {"type": "string"},
+        "source": {"enum": ["explicit", "ml", "heuristic"]},
+        "fs_source": {"enum": ["explicit", "ml", "abstain"]},
+        "trigger_class": {"type": "string"},
+        "race_capable": {"type": "boolean"}
+      },
+      "if": {"properties": {"algorithm": {"const": "route_cve"}}},
+      "then": {"required": ["fs", "profile", "source", "fs_source", "trigger_class", "race_capable"]},
+      "else": {"properties": {"route_source": {"enum": ["ml", "abstain"]}}}
+    }
+  }
+}

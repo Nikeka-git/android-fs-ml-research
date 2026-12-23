@@ -1,0 +1,802 @@
+{
+  "CVE-2022-2959": {
+    "component": "Kernel",
+    "date": "2023-01-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Pipe",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2022-41674": {
+    "component": "Kernel components",
+    "date": "2023-01-05",
+    "severity": "Critical",
+    "type": "RCE",
+    "subcomponent": "WLAN",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2022-42719": {
+    "component": "Kernel",
+    "date": "2023-01-05",
+    "severity": "Critical",
+    "type": "RCE",
+    "subcomponent": "mac80211",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2022-42720": {
+    "component": "Kernel",
+    "date": "2023-01-05",
+    "severity": "Critical",
+    "type": "RCE",
+    "subcomponent": "WLAN",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2022-42721": {
+    "component": "Kernel",
+    "date": "2023-01-05",
+    "severity": "Critical",
+    "type": "RCE",
+    "subcomponent": "Multiple Modules",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2023-20928": {
+    "component": "Kernel components",
+    "date": "2023-01-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Binder driver",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2022-0850": {
+    "component": "Kernel",
+    "date": "2023-02-05",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "ext4",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2022-39189": {
+    "component": "Kernel",
+    "date": "2023-02-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "KVM",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2022-39842": {
+    "component": "Kernel",
+    "date": "2023-02-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Video",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2022-41222": {
+    "component": "Kernel",
+    "date": "2023-02-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Kernel memory subsystem",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2023-20937": {
+    "component": "Kernel",
+    "date": "2023-02-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Memory Management",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2023-20938": {
+    "component": "Kernel",
+    "date": "2023-02-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Binder",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2021-33655": {
+    "component": "Kernel",
+    "date": "2023-03-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Frame Buffer",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2022-4696": {
+    "component": "Kernel",
+    "date": "2023-04-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "io_uring",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-20941": {
+    "component": "Kernel",
+    "date": "2023-04-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "USB",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-0266": {
+    "component": "Kernel components",
+    "date": "2023-05-05",
+    "severity": "Moderate",
+    "type": "EoP",
+    "subcomponent": "Kernel",
+    "source": "https://source.android.com/docs/security/bulletin/2023-05-01"
+  },
+  "CVE-2023-21102": {
+    "component": "Kernel",
+    "date": "2023-05-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "EFI",
+    "source": "https://source.android.com/docs/security/bulletin/2023-05-01"
+  },
+  "CVE-2023-21106": {
+    "component": "Kernel",
+    "date": "2023-05-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "GPU",
+    "source": "https://source.android.com/docs/security/bulletin/2023-05-01"
+  },
+  "CVE-2022-42703": {
+    "component": "Kernel",
+    "date": "2023-07-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "MemoryManagement",
+    "source": "https://source.android.com/docs/security/bulletin/2023-07-01"
+  },
+  "CVE-2023-21255": {
+    "component": "Kernel",
+    "date": "2023-07-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Binder",
+    "source": "https://source.android.com/docs/security/bulletin/2023-07-01"
+  },
+  "CVE-2023-25012": {
+    "component": "Kernel components",
+    "date": "2023-07-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "HID",
+    "source": "https://source.android.com/docs/security/bulletin/2023-07-01"
+  },
+  "CVE-2020-29374": {
+    "component": "Kernel",
+    "date": "2023-08-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "COW",
+    "source": "https://source.android.com/docs/security/bulletin/2023-08-01"
+  },
+  "CVE-2023-21264": {
+    "component": "Kernel",
+    "date": "2023-08-05",
+    "severity": "Critical",
+    "type": "EoP",
+    "subcomponent": "KVM",
+    "source": "https://source.android.com/docs/security/bulletin/2023-08-01"
+  },
+  "CVE-2023-4622": {
+    "component": "Kernel",
+    "date": "2024-05-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Unix",
+    "source": "https://source.android.com/docs/security/bulletin/2024-05-01"
+  },
+  "CVE-2024-26926": {
+    "component": "Kernel",
+    "date": "2024-06-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Binder",
+    "source": "https://source.android.com/docs/security/bulletin/2024-06-01"
+  },
+  "CVE-2024-26923": {
+    "component": "Kernel",
+    "date": "2024-07-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Kernel",
+    "source": "https://source.android.com/docs/security/bulletin/2024-07-01"
+  },
+  "CVE-2024-36971": {
+    "component": "Kernel",
+    "date": "2024-08-05",
+    "severity": "High",
+    "type": "RCE",
+    "subcomponent": "Kernel",
+    "source": "https://source.android.com/docs/security/bulletin/2024-08-01"
+  },
+  "CVE-2024-36972": {
+    "component": "Kernel",
+    "date": "2024-09-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Net",
+    "source": "https://source.android.com/docs/security/bulletin/2024-09-01"
+  },
+  "CVE-2024-36978": {
+    "component": "Kernel",
+    "date": "2024-11-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Net",
+    "source": "https://source.android.com/docs/security/bulletin/2024-11-01"
+  },
+  "CVE-2024-46740": {
+    "component": "Kernel",
+    "date": "2024-11-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Binder",
+    "source": "https://source.android.com/docs/security/bulletin/2024-11-01"
+  },
+  "CVE-2024-53104": {
+    "component": "Kernel",
+    "date": "2025-02-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "UVC",
+    "source": "https://source.android.com/docs/security/bulletin/2025-02-01"
+  },
+  "CVE-2025-0088": {
+    "component": "Kernel",
+    "date": "2025-02-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "mremap",
+    "source": "https://source.android.com/docs/security/bulletin/2025-02-01"
+  },
+  "CVE-2024-46852": {
+    "component": "Kernel",
+    "date": "2025-03-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "dma-buf",
+    "source": "https://source.android.com/docs/security/bulletin/2025-03-01"
+  },
+  "CVE-2024-50302": {
+    "component": "Kernel",
+    "date": "2025-03-05",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "HID",
+    "source": "https://source.android.com/docs/security/bulletin/2025-03-01"
+  },
+  "CVE-2025-22413": {
+    "component": "Kernel",
+    "date": "2025-03-05",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "KVM",
+    "source": "https://source.android.com/docs/security/bulletin/2025-03-01"
+  },
+  "CVE-2024-50264": {
+    "component": "Kernel",
+    "date": "2025-04-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Net",
+    "source": "https://source.android.com/docs/security/bulletin/2025-04-01"
+  },
+  "CVE-2024-53150": {
+    "component": "Kernel",
+    "date": "2025-04-05",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "USB",
+    "source": "https://source.android.com/docs/security/bulletin/2025-04-01"
+  },
+  "CVE-2024-53197": {
+    "component": "Kernel",
+    "date": "2025-04-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "USB",
+    "source": "https://source.android.com/docs/security/bulletin/2025-04-01"
+  },
+  "CVE-2024-56556": {
+    "component": "Kernel",
+    "date": "2025-04-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Binder",
+    "source": "https://source.android.com/docs/security/bulletin/2025-04-01"
+  },
+  "CVE-2025-021701": {
+    "component": "Kernel",
+    "date": "2025-09-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Net",
+    "source": "https://source.android.com/docs/security/bulletin/2025-09-01"
+  },
+  "CVE-2025-21755": {
+    "component": "Kernel",
+    "date": "2025-09-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "VMW VSOCK",
+    "source": "https://source.android.com/docs/security/bulletin/2025-09-01"
+  },
+  "CVE-2025-38352": {
+    "component": "Kernel",
+    "date": "2025-09-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Time",
+    "source": "https://source.android.com/docs/security/bulletin/2025-09-01"
+  },
+  "CVE-2024-35970": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Net",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2025-38236": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "Net",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2025-38349": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "EPoll",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2025-38500": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "Moderate",
+    "type": "EoP",
+    "subcomponent": "XFRM",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2025-48610": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "Kernel Virtual Machine",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2025-48623": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "Critical",
+    "type": "EoP",
+    "subcomponent": "pKVM",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2025-48624": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "Critical",
+    "type": "EoP",
+    "subcomponent": "IOMMU",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2025-48637": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "Critical",
+    "type": "EoP",
+    "subcomponent": "pKVM",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2025-48638": {
+    "component": "Kernel",
+    "date": "2025-12-05",
+    "severity": "Critical",
+    "type": "EoP",
+    "subcomponent": "pKVM",
+    "source": "https://source.android.com/docs/security/bulletin/2025-12-01"
+  },
+  "CVE-2022-20461": {
+    "component": "System",
+    "date": "2023-01-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2023-20904": {
+    "component": "System",
+    "date": "2023-01-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2023-20905": {
+    "component": "System",
+    "date": "2023-01-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2023-20913": {
+    "component": "System",
+    "date": "2023-01-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2023-20915": {
+    "component": "System",
+    "date": "2023-01-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-01-01"
+  },
+  "CVE-2022-20455": {
+    "component": "System",
+    "date": "2023-02-01",
+    "severity": "High",
+    "type": "DoS",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2022-20481": {
+    "component": "System",
+    "date": "2023-02-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2022-43680": {
+    "component": "System",
+    "date": "2023-02-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2023-20932": {
+    "component": "System",
+    "date": "2023-02-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2023-20939": {
+    "component": "System",
+    "date": "2023-02-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2023-20940": {
+    "component": "System",
+    "date": "2023-02-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2023-20945": {
+    "component": "System",
+    "date": "2023-02-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2023-20946": {
+    "component": "System",
+    "date": "2023-02-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-02-01"
+  },
+  "CVE-2022-20467": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2022-20499": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "DoS",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2022-4452": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20926": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20929": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20931": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20936": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20951": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "Critical",
+    "type": "RCE",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20952": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20953": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20954": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "Critical",
+    "type": "RCE",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20955": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20957": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20959": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20960": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20962": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2023-20966": {
+    "component": "System",
+    "date": "2023-03-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-03-01"
+  },
+  "CVE-2022-20463": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2022-20471": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-20909": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-20935": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-20967": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21080": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21082": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21083": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21084": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21085": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "Critical",
+    "type": "RCE",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21086": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21091": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "DoS",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21093": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21096": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "Critical",
+    "type": "RCE",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21099": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2023-21100": {
+    "component": "System",
+    "date": "2023-04-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-04-01"
+  },
+  "CVE-2022-20444": {
+    "component": "System",
+    "date": "2023-05-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-05-01"
+  },
+  "CVE-2023-21107": {
+    "component": "System",
+    "date": "2023-05-01",
+    "severity": "High",
+    "type": "EoP",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-05-01"
+  },
+  "CVE-2023-21112": {
+    "component": "System",
+    "date": "2023-05-01",
+    "severity": "High",
+    "type": "ID",
+    "subcomponent": "",
+    "source": "https://source.android.com/docs/security/bulletin/2023-05-01"
+  }
+}

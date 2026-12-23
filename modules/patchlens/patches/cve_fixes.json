@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "description": "Seven verified metadata corrections for PatchLens real-CVE cards (Defensive-Only).",
+  "fixes": [
+    {
+      "cve_id": "CVE-2023-53838",
+      "source": "NVD / Linux Kernel CNA",
+      "reason": "Actual NVD publication date is 2025-12-09 (was 2023-09-04); moves CVE from train to test in chronological split.",
+      "updates": {
+        "asb_date": "2025-12-09"
+      }
+    },
+    {
+      "cve_id": "CVE-2023-52497",
+      "source": "NVD / kernel.org",
+      "reason": "Actual NVD publication date is 2024-03-01; description and path_hints must be taken verbatim from the kernel.org commit without fabrication.",
+      "updates": {
+        "asb_date": "2024-03-01",
+        "description": "requires manual confirmation from kernel.org commit",
+        "path_hints": "requires manual confirmation from kernel.org commit"
+      }
+    },
+    {
+      "cve_id": "CVE-2023-42535",
+      "source": "NVD / Samsung Mobile Security (SMR Nov-2023, SVE-2023-1363)",
+      "closed_source_vendor": true,
+      "reason": "Closed-source Samsung vendor patch without public AOSP diff; exclude from open ML dataset.",
+      "updates": {
+        "verified": false,
+        "status": "unverified_placeholder",
+        "generation_eligible": false
+      }
+    },
+    {
+      "cve_id": "CVE-2026-45531",
+      "source": "Android Security Bulletin Sep 2026 / AOSP A-508645975",
+      "reason": "ASB date is 2026-09-01; exact file paths must be confirmed directly from AOSP patch A-508645975.",
+      "updates": {
+        "asb_date": "2026-09-01",
+        "path_hints": "requires manual confirmation from AOSP A-508645975"
+      }
+    },
+    {
+      "cve_id": "CVE-2026-74358",
+      "source": "NVD / kernel.org",
+      "reason": "Affects upstream kernel 6.16+; previous android16-6.12 branch label is unconfirmed.",
+      "updates": {
+        "kernel_branch": "unknown"
+      }
+    },
+    {
+      "cve_id": "CVE-2024-0023",
+      "source": "Android Security Bulletin Jan 2024",
+      "reason": "Align asb_date with Android Security Bulletin date (2024-01-01) instead of NVD date (2024-02-16).",
+      "updates": {
+        "asb_date": "2024-01-01"
+      }
+    },
+    {
+      "cve_id": "CVE-2024-36971",
+      "source": "Android Security Bulletin Aug 2024",
+      "reason": "Align asb_date with Android Security Bulletin date (2024-08-05) instead of NVD date (2024-06-08).",
+      "updates": {
+        "asb_date": "2024-08-05"
+      }
+    }
+  ]
+}
