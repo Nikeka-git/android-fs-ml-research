@@ -1,58 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="304" viewBox="0 0 1200 304" role="img" aria-labelledby="title desc">
   <title id="title">Android FS · ML Research</title>
-  <desc id="desc">Исследовательский репозиторий: диагностика Android, данные и методика оценки. Тёмно-синий фон, бирюзовые акценты и схема слоёв исследовательских материалов.</desc>
+  <desc id="desc">Дипломный проект Astana IT University. Три слоя данных и схема связей между ними.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#091525"/>
-      <stop offset="1" stop-color="#111d37"/>
+    <linearGradient id="base" x2="1" y2=".4">
+      <stop stop-color="#091623"/><stop offset="1" stop-color="#0b2731"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#5eead4"/>
-      <stop offset="1" stop-color="#818cf8"/>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2=".8">
+      <stop stop-color="#baffcf"/><stop offset="1" stop-color="#36dbba"/>
     </linearGradient>
-    <radialGradient id="glow">
-      <stop offset="0" stop-color="#2dd4bf" stop-opacity=".13"/>
-      <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
-      <path d="M36 0H0V36" fill="none" stroke="#cbd5e1" stroke-opacity=".035"/>
+    <linearGradient id="edge">
+      <stop stop-color="#178c83"/><stop offset=".5" stop-color="#39c2a5"/><stop offset=".5" stop-color="#11645e"/><stop offset="1" stop-color="#158a77"/>
+    </linearGradient>
+    <pattern id="grid" width="84" height="42" patternUnits="userSpaceOnUse">
+      <path d="M0 0 84 42M84 0 0 42" stroke="#90ffed" stroke-opacity=".09"/>
     </pattern>
-    <clipPath id="clip"><rect width="1200" height="300" rx="20"/></clipPath>
+    <linearGradient id="fade">
+      <stop offset=".4" stop-color="#091623"/><stop offset=".72" stop-color="#091623" stop-opacity="0"/>
+    </linearGradient>
+    <path id="plate" d="M-149 -5 -10 -74Q0 -79 10 -74L149 -5Q159 0 149 5L10 74Q0 79 -10 74L-149 5Q-159 0 -149 -5Z"/>
+    <clipPath id="frame"><rect width="1200" height="304" rx="18"/></clipPath>
   </defs>
-  <g clip-path="url(#clip)">
-    <rect width="1200" height="300" fill="url(#bg)"/>
-    <rect width="1200" height="300" fill="url(#grid)"/>
-    <ellipse cx="980" cy="130" rx="300" ry="260" fill="url(#glow)"/>
-    <rect x="0" y="0" width="1200" height="3" fill="url(#accent)"/>
-    <path d="M760 0L640 300" stroke="#334155" stroke-opacity=".35"/>
-    <g font-family="Segoe UI, Arial, sans-serif">
-      <rect x="48" y="38" width="6" height="6" rx="3" fill="#5eead4"/>
-      <text x="65" y="47" font-size="12" font-weight="600" letter-spacing="2.5" fill="#94a3b8">DIPLOMA RESEARCH / 2026</text>
-      <text x="46" y="121" font-size="58" font-weight="700" letter-spacing="-1.5" fill="#f1f5f9">ANDROID</text>
-      <text x="48" y="176" font-size="42" font-weight="600" letter-spacing="-.8" fill="#5eead4">FS × ML RESEARCH</text>
-      <text x="50" y="215" font-size="16" fill="#a8b6cc">Diagnostics. Data. Reproducible evaluation.</text>
-      <path d="M50 245H91" stroke="#5eead4" stroke-width="2"/>
-      <text x="106" y="250" font-size="11" letter-spacing="2" fill="#94a3b8">ANDROID / FILE SYSTEMS / MACHINE LEARNING</text>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="304" fill="url(#base)"/>
+    <rect width="1200" height="304" fill="url(#grid)"/>
+    <rect width="1200" height="304" fill="url(#fade)"/>
+    <g font-family="Arial, sans-serif">
+      <path fill="#8cf4c0" d="M56 45h15v15H56z"/>
+      <text x="85" y="59" fill="#ccdfeb" font-size="17" letter-spacing="3" font-weight="bold">ASTANA IT UNIVERSITY</text>
+      <text x="51" y="157" font-size="79" font-weight="bold" letter-spacing="-3" fill="#f5faff">Android FS</text>
+      <text x="53" y="228" font-size="62" font-weight="bold" letter-spacing="-2" fill="#8cf4c0">ML Research</text>
+      <text x="56" y="270" font-size="17" letter-spacing="1.5" fill="#acc2d4">DIPLOMA PROJECT  /  SE-2421 + SE-2407</text>
     </g>
-    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M786 199H742V237H705" stroke="#475569"/>
-      <path d="M1072 107H1127V63H1166" stroke="#475569"/>
-      <circle cx="705" cy="237" r="3" fill="#818cf8" stroke="#818cf8"/>
-      <circle cx="1166" cy="63" r="3" fill="#5eead4" stroke="#5eead4"/>
-      <path d="M805 188L934 133L1085 190L956 246Z" fill="#101b31" stroke="#46527d"/>
-      <path d="M805 155L934 100L1085 157L956 213Z" fill="#14243a" stroke="#4c6c84"/>
-      <path d="M805 122L934 67L1085 124L956 180Z" fill="#153247" stroke="#5eead4" stroke-opacity=".75"/>
-      <path d="M843 123L935 84L1047 126L956 165Z" stroke="#2dd4bf" stroke-opacity=".24"/>
-      <path d="M934 67V43M956 246V265" stroke="#64748b" stroke-dasharray="3 5"/>
-      <circle cx="934" cy="43" r="3" fill="#5eead4" stroke="none"/>
-      <circle cx="956" cy="265" r="3" fill="#818cf8" stroke="none"/>
-      <path d="M898 123L922 113M950 105L984 118M979 140L956 150" stroke="#5eead4" stroke-width="3"/>
-      <path d="M912 130L942 118L971 129L942 141Z" fill="#5eead4" fill-opacity=".12" stroke="#99f6e4"/>
-    </g>
-    <g font-family="Segoe UI, Arial, sans-serif" font-size="9" letter-spacing="1.5" fill="#94a3b8">
-      <text x="1099" y="130">DATA</text>
-      <text x="1099" y="164">METHOD</text>
-      <text x="1099" y="198">EVIDENCE</text>
+    <g transform="translate(910 98)" stroke-linejoin="round">
+      <g fill="none" stroke="#62d7ca" stroke-width="1.6" stroke-opacity=".74">
+        <path d="M-125 116 -187 147H-260L-356 195M132 112 218 155H312M-136 36 -244 -18H-304M106 3 188 -38H243L303 -68"/>
+        <path d="M-88 -31 -151 -62H-220M128 60 195 27H246" stroke-dasharray="4 6"/>
+      </g>
+      <g fill="#8cf4c0">
+        <circle cx="-187" cy="147" r="4"/><circle cx="218" cy="155" r="4"/>
+        <circle cx="-244" cy="-18" r="4"/><circle cx="243" cy="-38" r="4"/>
+        <circle cx="246" cy="27" r="4"/><circle cx="-220" cy="-62" r="4"/>
+      </g>
+      <use xlink:href="#plate" y="113" fill="#071421" stroke="#6495ac" stroke-width="2"/>
+      <use xlink:href="#plate" y="104" fill="#183849" stroke="#92bfd0" stroke-width="2"/>
+      <use xlink:href="#plate" y="60" fill="#0a2a34" stroke="#3e938d" stroke-width="2"/>
+      <use xlink:href="#plate" y="52" fill="#165556" stroke="#6ee6cb" stroke-width="2"/>
+      <path d="M-154 0V10Q-154 13 -149 15L-10 84Q0 89 10 84L149 15Q154 12 154 10V0Z" fill="url(#edge)"/>
+      <use xlink:href="#plate" fill="url(#surface)" stroke="#c1ffe3" stroke-width="2"/>
+      <g transform="matrix(1 .5 -1 .5 0 0)" fill="#0a3a41">
+        <path d="M-44 -28Q-44 -34 -38 -34H-12L-2 -24H38Q44 -24 44 -18V-13H-44Z"/>
+        <rect x="-44" y="-8" width="88" height="43" rx="6"/>
+      </g>
+      <path d="M-121 37v97M121 37v97M0 92v78" stroke="#8cf4c0" stroke-dasharray="3 5" stroke-width="1.8"/>
+      <g fill="#c2ffe5"><circle cx="-121" cy="134" r="3.5"/><circle cx="121" cy="134" r="3.5"/><circle cy="170" r="3.5"/></g>
     </g>
   </g>
 </svg>
