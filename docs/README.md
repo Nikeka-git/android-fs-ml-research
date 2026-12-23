@@ -8,6 +8,7 @@
 
 | Задача | Порядок просмотра |
 |---|---|
+| **Спланировать работу** | [Дорожная карта на 10 недель](../ROADMAP.md) → [роли и задачи](../ROADMAP.md#роли-и-задачи-github) → [проверка перед защитой](../ROADMAP.md#финальная-проверка) |
 | **Быстро понять проект** | [Цель и границы](project-scope.md) → [архитектура](architecture.md) → [модули](../modules/README.md) |
 | **Проверить данные и выводы** | [Подготовка данных](research/data-preparation.md) → [методика оценки](research/evaluation-methodology.md) → [подтверждения](../evidence/README.md) |
 | **Оценить вклад команды** | [Участники и материалы](team.md) → [коммиты](https://github.com/Nikeka-git/android-fs-ml-research/commits/main/) → [pull requests](https://github.com/Nikeka-git/android-fs-ml-research/pulls?q=is%3Apr+is%3Amerged) |
