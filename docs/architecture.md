@@ -2,7 +2,7 @@
 
 # Архитектура репозитория
 
-Монорепозиторий хранит несколько исследовательских модулей, общую документацию и единый план работы. Каждый модуль может развиваться независимо и иметь собственный язык и систему сборки.
+В каталоге [modules](../modules/README.md) перечислены модули текущей ветки. На схеме пунктиром отмечен PatchLens, представленный в [PR №27](https://github.com/Nikeka-git/android-fs-ml-research/pull/27).
 
 ```mermaid
 flowchart TB
@@ -13,10 +13,11 @@ flowchart TB
     R --> E["evidence · происхождение и хеши"]
     M --> B["binder-diagnostics"]
     M --> P["android-poc-research"]
+    M -.-> L["PatchLens · PR №27"]
     classDef root fill:#0f172a,color:#f1f5f9,stroke:#5eead4;
     classDef section fill:#eef2ff,color:#1e293b,stroke:#818cf8;
     class R root;
-    class M,D,A,E,B,P section;
+    class M,D,A,E,B,P,L section;
 ```
 
 Схема показывает организацию материалов. Она не обозначает готовую программную интеграцию между модулями.
@@ -38,7 +39,7 @@ flowchart TB
 
 В каждой задаче и pull request указывается `module_id`, либо `shared`, если изменение общее. Подтверждения результатов связаны с модулем и ревизией. Вклад участника указывается по реальным изменениям и материалам.
 
-Зарегистрированы `binder-diagnostics`, диагностический прототип Android, и `android-poc-research`, единый исследовательский снимок исходников и существующих отчётов PoC. Второй модуль импортирован 23 октября 2026 года без сборки и запуска; его происхождение и контрольные суммы находятся в `evidence/imports/android-poc-research/`. Общая ML-реализация и обучающие данные этими материалами не подтверждаются.
+В первую апробацию вошли `binder-diagnostics`, диагностический прототип Android, и `android-poc-research`, единый исследовательский снимок исходников и существующих отчётов PoC. Второй модуль импортирован 23 октября 2026 года без сборки и запуска; его происхождение и контрольные суммы находятся в `evidence/imports/android-poc-research/`. Результаты более позднего [эксперимента PatchLens](https://github.com/Nikeka-git/android-fs-ml-research/blob/c2ecc965d11e5dd47b459c20b88a37d38d86f05f/modules/patchlens/docs/VKR_formulation.md) относятся к отдельной выборке текстов CVE.
 
 Общий пакет подготовки данных от 24 октября находится в [data](../data/README.md), [описании подготовки](research/data-preparation.md) и [методике оценки](research/evaluation-methodology.md). Он не зарегистрирован как отдельный исполняемый модуль.
 
