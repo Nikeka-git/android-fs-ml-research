@@ -2,6 +2,7 @@
 
 <p align="center">
   <a href="docs/project-scope.md"><b>О проекте</b></a> ·
+  <a href="ROADMAP.md"><b>Дорожная карта</b></a> ·
   <a href="#результаты-patchlens"><b>Результаты</b></a> ·
   <a href="docs/architecture.md"><b>Архитектура</b></a> ·
   <a href="docs/README.md#материалы-для-защиты"><b>Отчёты</b></a> ·
