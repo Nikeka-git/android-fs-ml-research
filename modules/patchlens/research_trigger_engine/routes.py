@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from asb_audit.routes import Evidence, HTTPException, Plan, call
+from asb_audit.routes import Evidence, HTTPException, Plan, call, read_metrics
 
 from .store import ResearchStore
 
@@ -55,7 +55,7 @@ def mount_research(app, root):
 
     @app.get("/research/metrics")
     def summary():
-        return call(store.metrics)
+        return read_metrics(store)
 
     @app.get("/research/runs/{run_id}")
     def artifacts(run_id: str):

@@ -1,4 +1,5 @@
 """Typed, local API for non-executable review plans."""
+import json
 from typing import Literal
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -34,10 +35,28 @@ def call(fn, *args):
         return fn(*args)
     except (KeyError, FileNotFoundError) as exc:
         raise HTTPException(404, "Запись не найдена. Повторите аудит.") from exc
+    except (json.JSONDecodeError, UnicodeError, RecursionError) as exc:
+        raise HTTPException(503, "Не удалось прочитать локальный артефакт.") from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except OSError as exc:
-        raise HTTPException(500, "Не удалось записать артефакт.") from exc
+        raise HTTPException(503, "Локальное хранилище недоступно.") from exc
+
+
+def read_metrics(store, *, recent=False):
+    """Keep storage failures distinct from invalid request parameters."""
+    try:
+        with store.lock:
+            summary = store.metrics()
+            if recent:
+                fields = ("timestamp", "event", "cve_id", "verdict", "guardrail_status", "run_id")
+                summary["recent"] = [
+                    {key: event[key] for key in fields if key in event}
+                    for event in reversed(store.events()[-6:])
+                ]
+            return summary
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        raise HTTPException(503, "Метрики недоступны. Проверьте локальный журнал и данные.") from exc
 
 
 def mount(app, store):
@@ -52,7 +71,7 @@ def mount(app, store):
         if path.startswith("/research/") and not any(
             getattr(route, "path", "") == "/research/trigger" for route in app.routes
         ):
-            return reject("Not Found", 404)
+            return reject("Research Contour выключен. Запустите сервер с PATCHLENS_RESEARCH=1.", 404)
         if request.method == "POST" and path in ("/trigger","/verify","/research/trigger","/research/verify"):
             origin = request.headers.get("origin")
             if origin and origin != "http://" + request.headers.get("host",""):
@@ -63,6 +82,8 @@ def mount(app, store):
             if not n.isascii() or not n.isdigit() or len(n)>7 or int(n)>420000:
                 return reject("Недопустимый объём запроса", 413)
         response = await call_next(request)
+        if response.status_code == 400 and response.headers.get("content-type", "").startswith("text/plain"):
+            return reject("Недопустимый Host.", 400)
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -87,7 +108,4 @@ def mount(app, store):
 
     @app.get("/metrics")
     def metrics():
-        recent = [{k:v for k,v in e.items() if k in (
-            "timestamp","event","cve_id","verdict","guardrail_status","run_id")}
-            for e in reversed(store.events()[-6:])]
-        return {**store.metrics(),"recent":recent}
+        return read_metrics(store, recent=True)

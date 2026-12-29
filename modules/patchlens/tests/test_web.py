@@ -66,7 +66,10 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.post(b'[]')[0], 422)
         self.assertEqual(self.post(b'{}', Origin="http://other.invalid")[0], 403)
         self.assertEqual(self.post(b'{}', **{"Content-Type": "text/plain"})[0], 415)
-        self.assertEqual(self.post(b'{}', Host="other.invalid")[0], 400)
+        status, body = self.post(b'{}', Host="other.invalid")
+        self.assertEqual(status, 400)
+        self.assertIn("Host", json.loads(body)["detail"])
+        self.assertEqual(self.post(b" " * (5 * 1024 * 1024 + 1))[0], 413)
 
     def api(self, path, data=None, status=200):
         conn=HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -188,6 +191,7 @@ class ResearchWebTests(unittest.TestCase):
             time.sleep(.025)
         self.assertTrue(server.started)
         self.root = root
+        self.web = web
         report = self.api("/audit?as_of=2026-12-17", json.loads((module / "data/demo.json").read_bytes()))["report"]
         self.req = dict(audit_id=report["audit_id"], cve_id=report["rows"][0]["cve"], mode="rules")
         self.assertEqual("research_route" in report["rows"][0], flag == "1")
@@ -257,4 +261,83 @@ class ResearchWebTests(unittest.TestCase):
             preview = self.api("/research/trigger", dict(req, mode=mode))
             self.api("/research/verify", dict(check, trigger_id=preview["trigger_id"]), 422)
         self.assertEqual(len(list(self.root.rglob("diag_trigger.c"))), 1)
-        self.assertEqual(self.api("/research/metrics")["plans"], 0)
+        metrics = self.api("/research/metrics")
+        self.assertEqual(metrics["plans"], 0)
+        self.assertEqual(metrics["c_probes"]["syntax_skipped"], 1)
+        self.assertEqual(metrics["c_probes"]["generated"], 1)
+        self.assertEqual(metrics["c_probes"]["policy_test_count"], 1)
+
+    def test_missing_research_and_invalid_ids(self):
+        self.start("0")
+        unavailable = self.api("/research/metrics", status=404)
+        self.assertIn("PATCHLENS_RESEARCH=1", unavailable["detail"])
+        self.api("/runs/bad-id", status=422)
+        self.api("/trigger", dict(self.req, audit_id="bad-id"), 422)
+        self.api("/trigger", dict(self.req, audit_id="0" * 32), 404)
+        self.api("/verify", dict(cve_id=self.req["cve_id"], trigger_id="bad-id"), 422)
+
+    def test_audit_storage_error_has_safe_json(self):
+        from unittest.mock import patch
+        self.start("1")
+        raw = (Path(__file__).resolve().parents[1] / "data/demo.json").read_bytes()
+        for target, method in ((self.web.store, "prepare"), (self.web.research, "bind")):
+            with self.subTest(method=method), patch.object(target, method, side_effect=OSError("private-location")):
+                error = self.api("/audit", json.loads(raw), 503)
+                self.assertIn("detail", error)
+                self.assertNotIn("private-location", str(error))
+        with patch.object(self.web, "read_file", side_effect=FileNotFoundError("private-location")):
+            self.assertNotIn("private-location", str(self.api("/demo", status=503)))
+
+    def test_broken_metrics_journal(self):
+        self.start("1")
+        for prefix, store in (("", self.web.store), ("/research", self.web.research)):
+            with self.subTest(prefix=prefix):
+                store.trail.write_text("private-location", encoding="utf8")
+                result = self.api(prefix + "/metrics", status=503)
+                self.assertIn("журнал", result["detail"])
+                self.assertNotIn("private-location", str(result))
+
+    def test_research_probe_fallback_and_metrics(self):
+        from unittest.mock import patch
+        from jsonschema import Draft202012Validator
+        self.start("1")
+        self.api("/research/trigger", {"artifact_kind": "c_probe", "template": "unknown-profile"}, 422)
+        req = dict(self.req, artifact_kind="c_probe", mode="llm")
+        with patch.dict("os.environ", ASB_LLM_MODEL="qa-model",
+                        ASB_LLM_URL="http://127.0.0.1:1235/v1/chat/completions"), \
+                patch("research_trigger_engine.llm_client._completion_raw", side_effect=ConnectionRefusedError):
+            plan = self.api("/research/trigger", req)
+        self.assertEqual(plan["model"], "qa-model")
+        self.assertEqual(plan["source"], "fallback")
+        self.assertIn("недоступен", plan["reason"])
+        self.assertEqual(len(plan["guardrail"]["rules"]), 5)
+        metrics = self.api("/research/metrics")
+        self.assertEqual(metrics["c_probes"]["fallback_count"], 1)
+        schema = Path(__file__).resolve().parents[1] / "schemas/research_metrics.schema.json"
+        Draft202012Validator(json.loads(schema.read_bytes())).validate(metrics)
+
+    def test_log_import_utf8_limit(self):
+        self.start("1")
+        plan = self.api("/research/trigger", self.req)
+        req = dict(trigger_id=plan["trigger_id"], cve_id=self.req["cve_id"], sandbox_mode="log_import")
+        self.api("/research/verify", dict(req, log="я" * 32769), 422)
+        self.api("/research/verify", dict(req, log="я" * 32768))
+
+    def test_local_ui_contract(self):
+        self.start("0")
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.request("GET", "/")
+            response = conn.getresponse()
+            html = response.read().decode("utf8")
+            self.assertEqual(response.status, 200)
+            self.assertIn("connect-src 'self'", response.getheader("Content-Security-Policy"))
+            self.assertEqual(response.getheader("Cache-Control"), "no-store")
+        finally:
+            conn.close()
+        for token in ("PatchLens v5.1", "Локально · v5.1", "softmax_v3", "rule-score = 0",
+                      "Research Contour выключен", "PATCH_FIXTURE_ONLY", "copyCode", "copyHash",
+                      "marker_confirmation_rate=null", "syntax_skipped", "c_probes", "executed_runs=0"):
+            self.assertIn(token, html)
+        self.assertNotIn("v3.1", html)
+        self.assertNotRegex(html, r"https?://(?!127\.0\.0\.1[:/])")

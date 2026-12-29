@@ -39,7 +39,11 @@ def index():
 def demo():
     """Вернуть маленький синтетический набор."""
     from fastapi.responses import Response
-    return Response(read_file(BASE.parent / "data" / "demo.json"), media_type="application/json")
+    try:
+        data = read_file(BASE.parent / "data" / "demo.json")
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Не удалось прочитать демонстрационный набор.") from exc
+    return Response(data, media_type="application/json")
 
 
 @app.post("/audit")
@@ -79,14 +83,19 @@ async def audit(request: Request, component: Annotated[list[str] | None, Query()
                 hints = json.loads((BASE.parent/"data/context.demo.json").read_bytes())
         report = analyze(source, iso(as_of) if as_of is not None else date.today(),
                          component, links_raw=links, hints=hints, enabled=ml)
-        store.prepare(report, bytes(raw), llm_top)
-        if research is not None:
-            from research_trigger_engine.llm_client import endpoint
-            research.bind(report)
-            report["research_endpoint"] = endpoint()
+        try:
+            store.prepare(report, bytes(raw), llm_top)
+            if research is not None:
+                from research_trigger_engine.llm_client import endpoint
+                research.bind(report)
+                report["research_endpoint"] = endpoint()
+        except (KeyError, ValueError, TypeError, RecursionError) as exc:
+            raise HTTPException(503, "Проверьте журнал аудита и локальные данные исследования.") from exc
         return {"report": report, "markdown": markdown(report)}
 
     try:
         return await run_in_threadpool(process)
+    except OSError as exc:
+        raise HTTPException(503, "Данные или хранилище аудита недоступны.") from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

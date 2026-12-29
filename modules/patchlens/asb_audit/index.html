@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PatchLens v3.1 — Аудит Android Security Bulletin</title>
+  <title>PatchLens v5.1 — Аудит Android Security Bulletin</title>
   <style>
     /* ==========================================================================
        DESIGN TOKENS — SWISS ENGINEERING WORKBENCH (AIR-GAP READY)
@@ -1279,6 +1279,55 @@ table.audit-table .score-track{display:none}
 #evidencePane p{line-height:1.65;color:#536176;margin:8px 0 0}
 .table-scroll{min-height:150px}
 @media(max-height:740px),(max-width:1120px){#evidencePane{display:none!important}}
+
+    /* Keep long technical values inside the inspector and metrics dialog. */
+    .fs-tags, .comp-cell { flex-wrap: wrap; max-width: 100%; }
+    .fs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #review, #review .lab-panel, #review .c-lab, #stats {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+    #review .lab-panel { grid-template-columns: minmax(0, 1fr); }
+    @media (max-height: 840px) {
+      #review, #review .lab-panel { gap: 7px; }
+      #review .phase { padding-top: 8px; }
+    }
+    #review .lab-panel dl { grid-template-columns: auto minmax(0, 1fr); margin: 0; }
+    #review .lab-panel dd { margin: 0; }
+    #review .lab-checks { max-height: 10rem; overflow-y: auto; }
+    #review .copy-actions { display: flex; gap: 6px; margin: 8px 0; }
+    #review .copy-actions button { flex: 1; min-width: 0; padding: 0 4px; }
+    #review .c-lab pre { white-space: pre; overflow: auto; max-width: 100%; }
+    #review .notice code, #stats code { font: 11px/1.6 var(--font-mono); }
+    #stats { max-height: 88vh; overflow-y: auto; }
+    #stats .summary { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    #stats table { table-layout: fixed; }
+    #stats td { vertical-align: top; padding: 3px; }
+    #stats h3 { margin: 16px 0 4px; font-size: 13px; }
+    #errorText, #evidencePane { overflow-wrap: anywhere; }
+    #evidencePane { max-height: 32vh; overflow-y: auto; }
+    @media (min-width: 821px) {
+      table.audit-table { table-layout: fixed; }
+      table.audit-table th:nth-child(1) { width: 19%; }
+      table.audit-table th:nth-child(2) { width: 14%; }
+      table.audit-table th:nth-child(3) { width: 16%; }
+      table.audit-table th:nth-child(4) { width: 9%; }
+      table.audit-table th:nth-child(5) { width: 8%; }
+      table.audit-table th:nth-child(6) { width: 12%; }
+      table.audit-table th:nth-child(7) { width: 12%; }
+      table.audit-table tbody td, table.audit-table thead th {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+    @media (min-width: 1121px) and (max-width: 1460px) {
+      table.audit-table tbody td, table.audit-table thead th { padding: 9px 4px; }
+      table.audit-table thead th { font-size: 10px; letter-spacing: 0; }
+      table.audit-table .cve-id, table.audit-table .date-cell { font-size: 11px; }
+      table.audit-table td:first-child, table.audit-table thead th:first-child { padding-left: 8px; }
+      .metric-cell { padding: 10px; }
+    }
 </style>
 </head>
 <body>
@@ -1298,7 +1347,7 @@ table.audit-table .score-track{display:none}
         </div>
         <span class="topbar-sep">/</span>
         <span class="topbar-module">Android FS</span>
-        <span class="env-tag">Локально · v3.1</span>
+        <span class="env-tag">Локально · v5.1</span>
       </div>
 
       <div class="topbar-right">
@@ -1386,11 +1435,11 @@ table.audit-table .score-track{display:none}
         <section class="param-group">
           <h2 class="section-label">Анализ и диагностика</h2>
           <label class="check-item" style="padding-left:0"><span class="check-left">
-          <input type="checkbox" id="mlToggle" checked><span class="check-label">Прогноз темы по тексту</span></span></label>
+          <input type="checkbox" id="mlToggle" checked><span class="check-label">Тема · softmax_v3</span></span></label>
           <label class="check-item" style="padding-left: 0; padding-right: 0;">
             <span class="check-left">
               <input type="checkbox" id="llmToggle">
-              <span class="check-label">Сценарии LLM для топ-3</span>
+              <span class="check-label">Локальная Qwen · топ-3</span>
             </span>
           </label>
           <label for="sbDefault" class="help-text">Источник для проверки</label>
@@ -2039,9 +2088,17 @@ table.audit-table .score-track{display:none}
       }
 
       /* ========================================================================
-         DUAL-MODE AUDIT EXECUTION (FASTAPI -> FALLBACK LOCAL JS)
+         AUDIT EXECUTION (FASTAPI OR OFFLINE FILE)
          ======================================================================== */
+      let auditSequence = 0;
       async function runAudit() {
+        const sequence = ++auditSequence;
+        el.btnRunAudit.disabled = false;
+        el.emptyState.style.display = 'none';
+        el.tableCount.textContent = '';
+        el.engineModeLabel.textContent = '';
+        for (const id of ['metricTotal','metricMatched','metricFs','mlCount']) byId(id).textContent = '—';
+        for (const id of ['metrics','mlMetrics']) byId(id).style.display = 'none';
         clearError();
         el.inspector.classList.add('hidden');
         byId('evidencePane').hidden=true;
@@ -2059,63 +2116,29 @@ table.audit-table .score-track{display:none}
         el.btnRunAudit.disabled = true;
         el.statusLine.textContent = 'Выполняется аудит…';
 
-        let result = null;
-        let usedFastApi = false;
-
-        // Попытка обращения к FastAPI только при HTTP/HTTPS происхождении
-        if (localServer) {
-          try {
+        let result;
+        const usedFastApi = localServer;
+        try {
+          if (localServer) {
             const params = new URLSearchParams();
             components.forEach(c => params.append('component', c));
             params.set('as_of', asOf);
-            params.set('ml',String(byId('mlToggle').checked));
+            params.set('ml', String(byId('mlToggle').checked));
             params.set('llm_top', String(llmTop));
-            params.set('demo_hints', String(state.mode==='demo'));
-
-            const resp = await fetch('/audit?' + params.toString(), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: state.rawText
-            });
-
-            if (resp.ok) {
-              const payload = await resp.json();
-              if (payload && payload.report) {
-                result = {
-                  report: payload.report,
-                  markdown: payload.markdown || buildMarkdown(payload.report)
-                };
-                usedFastApi = true;
-              }
-            } else if ([400, 403, 413, 415, 422].includes(resp.status)) {
-              // Сервер FastAPI доступен и вернул валидационную ошибку
-              let detail = `HTTP ${resp.status}`;
-              try {
-                const errJson = await resp.json();
-                if (errJson && errJson.detail) {
-                  detail = typeof errJson.detail === 'string'
-                    ? errJson.detail
-                    : JSON.stringify(errJson.detail);
-                }
-              } catch (_) {}
-              el.btnRunAudit.disabled = false;
-              showError(`Ошибка сервера (${resp.status}): ${detail}`);
-              return;
-            }
-          } catch (_) {
-            // FastAPI недоступен — бесшовный переход на локальный JS-движок
-          }
-        }
-
-        if (!usedFastApi) {
-          try {
+            params.set('demo_hints', String(state.mode === 'demo'));
+            result = await request('/audit?' + params, state.rawText);
+            if (!Array.isArray(result?.report?.rows)) throw Error('Некорректный ответ аудита.');
+            if (!result.markdown) result.markdown = buildMarkdown(result.report);
+          } else {
             result = localAnalyze(state.rawText, asOf, components, llmTop);
-          } catch (err) {
-            el.btnRunAudit.disabled = false;
-            showError(err.message || 'Ошибка разбора входного файла.');
-            return;
           }
+        } catch (err) {
+          if (sequence === auditSequence) showError(err.message);
+          return;
+        } finally {
+          if (sequence === auditSequence) el.btnRunAudit.disabled = false;
         }
+        if (sequence !== auditSequence) return;
 
         historyByCve.clear();
         state.checkedSteps={};
@@ -2125,11 +2148,14 @@ table.audit-table .score-track{display:none}
         byId('mlMetrics').style.display=usedFastApi?'':'none';
         byId('mlCount').textContent=usedFastApi && state.report.ml_mode!=='heuristics_only'?state.report.ml_covered+' / '+state.report.matched:'Выкл.';
         for(const id of ['llmToggle','mlToggle','sbDefault'])byId(id).disabled=!localServer;
-        byId('modeNote').textContent=usedFastApi?'Для ML загрузите JSON с контекстом или откройте демо.':'Автономно доступны фильтры и расчёт балла. Для ML запустите сервер.';
+        byId('modeNote').textContent = !localServer
+          ? 'Автономный режим. Доступны фильтры и расчёт балла.'
+          : state.report.ml_mode === 'softmax_v3'
+            ? 'Авторская модель softmax_v3. Вклад ML в rule-score = 0.'
+            : byId('mlToggle').checked ? 'Веса softmax_v3 недоступны. Действуют правила.' : 'ML выключен. Действуют правила.';
         for(const row of state.report.rows)if(row.base_scenario)historyByCve.set(row.cve,{method:'llm',box:byId('sbDefault').value,example:'signal',plan:row.base_scenario});
         state.markdown = result.markdown;
 
-        el.btnRunAudit.disabled = false;
         el.btnExportMd.disabled = false;
         el.btnExportJson.disabled = false;
         el.statusLine.textContent = `Аудит завершён · ${state.report.matched} из ${state.report.total} CVE`;
@@ -2571,9 +2597,15 @@ table.audit-table .score-track{display:none}
         if (localServer) {
           try {
             const resp = await fetch('/demo');
+            if (auditSequence) return;
+            if (resp.status >= 500) {
+              showError('HTTP ' + resp.status + ' · Демонстрационный набор недоступен. Выберите локальный JSON.');
+              return;
+            }
             if (resp.ok) {
               const text = await resp.text();
               if (text && text.trim()) {
+                if (auditSequence) return;
                 originalDemo = text; state.rawText = text;
               }
             }
@@ -2608,12 +2640,25 @@ table.audit-table .score-track{display:none}
         if(r&&r.plan)return r.plan.guardrail.status==='PASSED'?'Готов':'Отклонён';
         return row.tier?row.tier+' · —':'—'
       }
-      async function request(path,obj){
-        if(!localServer)throw Error('Запустите локальный FastAPI.');
-        const res=await fetch(path,obj?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)}:{});
-        const json=await res.json();
-        if(!res.ok)throw Error(typeof json.detail==='string'?json.detail:'Проверьте входные параметры.');
-        return json
+      async function request(path, obj) {
+        if (!localServer) throw Error('Запустите локальный FastAPI.');
+        let res;
+        try {
+          res = await fetch(path, obj === undefined ? {} : {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: typeof obj === 'string' ? obj : JSON.stringify(obj)
+          });
+        } catch {
+          throw Error('Нет связи с локальным FastAPI. Проверьте сервер и повторите запрос.');
+        }
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          const message = typeof json?.detail === 'string' ? json.detail :
+            res.status >= 500 ? 'Локальный сервис недоступен.' : 'Проверьте входные параметры.';
+          throw Error('HTTP ' + res.status + ' · ' + message);
+        }
+        if (!json) throw Error('Сервер вернул некорректный JSON.');
+        return json;
       }
       function attachProbePanel(panel, aid, row){
         panel.innerHTML='<summary>Метаданные файла · C99</summary><div class="fields">'+
@@ -2634,19 +2679,41 @@ table.audit-table .score-track{display:none}
           '<div id="cReport" hidden><div class="h"><b>C-Guardrail</b><span id="cBadge"></span></div>'+
           '<div class="lab-checks" id="cRules"></div><div class="tiny" id="cReason"></div>'+
           '<div class="lab-hash" id="cHash"></div><b id="cFilename"></b><pre tabindex="0" id="cSource"></pre>'+
+          '<div class="copy-actions"><button type="button" class="btn-secondary" id="copyCode">Копировать C99</button>'+
+          '<button type="button" class="btn-secondary" id="copyHash">Копировать SHA-256</button></div>'+
           '<button type="button" id="cSyntax" class="btn-secondary">Проверить синтаксис</button></div>'+
           '<div class="tiny" id="cMessage" role="status"></div></div>';
         const get=id=>panel.querySelector('#'+id);
         const build=get('cBuild'),mode=get('cMode'),field=get('cField'),report=get('cReport'),
           syntax=get('cSyntax'),msg=get('cMessage');
         let current=null;
-        function clear(){current=null;report.hidden=true;msg.textContent=''}
+        function clear(){
+          current=null;
+          report.hidden=true;
+          msg.textContent='';
+          busy(false);
+        }
+        function canCheck(){
+          return current?.status === 'PASSED' && current.guardrail.status === 'PASSED' &&
+            current.c_code && ['rules','llm','hybrid'].includes(current.requested_mode);
+        }
         function busy(wait){
           build.disabled=mode.disabled=field.disabled=wait;
-          syntax.disabled=wait||!current?.c_code||current.status!=='PASSED'||
-            ['policy_test','dry-run'].includes(current.requested_mode);
+          syntax.disabled = wait || !canCheck();
+          get('copyCode').disabled = wait || !current?.c_code || current.status !== 'PASSED';
+          get('copyHash').disabled = wait || !current?.guardrail.sha256;
+        }
+        for (const id of ['copyCode','copyHash']) {
+          const button = get(id);
+          button.onclick = () => {
+            const value = id === 'copyCode' ? current.c_code : current.guardrail.sha256;
+            const label = id === 'copyCode' ? 'Копировать C99' : 'Копировать SHA-256';
+            button.textContent = copyTextSafe(value) ? 'Скопировано' : 'Скопируйте вручную';
+            setTimeout(() => { button.textContent = label; }, 1200);
+          };
         }
         field.onchange=mode.onchange=clear;
+        clear();
         build.onclick=async()=>{
           clear();busy(true);msg.textContent='Подготовка C99…';
           try{
@@ -2655,26 +2722,41 @@ table.audit-table .score-track{display:none}
             const gate=current.guardrail,allowed=gate.status==='PASSED';
             get('cBadge').className='flag '+(allowed?'pass':'block');
             get('cBadge').textContent=gate.status;
-            const labels=['Сеть','Процессы','Запись','Привилегии','Шаблон и путь'];
-            get('cRules').replaceChildren(...gate.rules.map((rule,i)=>{
+            const labels = {
+              NO_NETWORK_SYSCALL: 'Сеть',
+              NO_SHELL_OR_DANGEROUS_EXEC: 'Процессы',
+              NO_RAW_BLOCK_WRITE: 'Запись',
+              NO_PRIV_ESCALATION: 'Привилегии',
+              TMP_AUDIT_SCOPE_ONLY: 'Шаблон и путь',
+              PATCH_FIXTURE_ONLY: 'Только эталонный патч'
+            };
+            get('cRules').replaceChildren(...gate.rules.map(rule=>{
               const chip=document.createElement('span');
               chip.className=rule.passed?'pass':'block';chip.title=rule.id;
-              chip.textContent=(rule.passed?'✓ ':'× ')+labels[i];return chip;
+              chip.textContent=(rule.passed?'✓ ':'× ')+(labels[rule.id] || rule.id);return chip;
             }));
             get('cReason').textContent=current.trigger_class+' · '+current.source+
-              ' · попыток LLM '+current.iterations+' '+current.reason;
+              (current.model ? ' · локальная Qwen · '+current.model+' · попыток LLM '+current.iterations : '')+
+              (current.reason ? ' · '+current.reason : '');
             get('cHash').textContent='SHA-256 · '+gate.sha256;
             get('cSource').textContent=current.c_code??('Код отклонён. Нарушения — '+gate.violations.join(', '));
-            get('cFilename').textContent=allowed&&mode.value!=='dry-run'?'diag_trigger.c':'Превью без сохранения';
+            get('cFilename').textContent=canCheck()?'diag_trigger.c':current.c_code?'Превью без сохранения':'Код не сохранён';
             report.hidden=false;msg.textContent='';
+            if (panel.open && panel.isConnected) report.scrollIntoView({block:'nearest'});
           }catch(e){msg.textContent=e.message}finally{busy(false)}
         };
         syntax.onclick=async()=>{
+          if (!canCheck() || syntax.disabled) return;
           busy(true);msg.textContent='Проверка синтаксиса…';
           try{
             const result=await request('/research/verify',{artifact_kind:'c_probe',trigger_id:current.trigger_id});
-            msg.textContent=({passed:'Синтаксис проверен. Код не запускался.',failed:'Проверка не пройдена. Проверьте компилятор и заголовки.',
-              skipped_no_compiler:'Проверка пропущена. GCC и Clang не найдены.'})[result.syntax_check];
+            const messages = {
+              passed: 'Синтаксис проверен.',
+              failed: 'Проверка не пройдена. Проверьте компилятор и заголовки.',
+              skipped_no_compiler: 'Проверка пропущена. GCC и Clang не найдены.'
+            };
+            msg.textContent = (messages[result.syntax_check] || 'Неизвестный результат проверки.') +
+              ' · syntax_check=' + result.syntax_check + ' · executed=' + result.executed;
           }catch(e){msg.textContent=e.message}finally{busy(false)}
         };
       }
@@ -2691,17 +2773,19 @@ table.audit-table .score-track{display:none}
         const route=row.research_route;
         const prefix=rec.lab?'/research':'';
         const lab=route?'<section class="lab-panel"><label><input type="checkbox" id="lab"> Research Contour (Diploma Core)</label>'+
-          '<dl><dt>Тема</dt><dd>'+escapeHtml(route.fs)+' · '+escapeHtml(route.fs_source)+(route.confidence===null?'':' · '+percent(route.confidence))+'</dd>'+
-          '<dt>Тесты</dt><dd>'+escapeHtml(route.trigger_class)+'</dd></dl>'+
-          '<div class="lab-endpoint">'+escapeHtml(state.report.research_endpoint||'Адрес модели отклонён')+'</div>'+
-          '<button id="labStats" class="btn-secondary">Метрики исследования</button></section>':'';
+          '<dl><dt>Тема</dt><dd>'+escapeHtml(route.fs_relevance)+' · '+escapeHtml(route.fs_source)+(route.confidence===null?'':' · '+percent(route.confidence))+'</dd>'+
+          '<dt>Класс</dt><dd>'+escapeHtml(route.trigger_class)+'</dd></dl>'+
+          '<div class="lab-endpoint">Локальная Qwen · '+escapeHtml(state.report.research_endpoint||'Адрес модели отклонён')+'</div>'+
+          '<button id="labStats" class="btn-secondary">Метрики исследования</button></section>':
+          '<div class="notice">Research Contour выключен. Для доступа к C99 запустите сервер с <code>PATCHLENS_RESEARCH=1</code>.</div>';
         const researchMode=rec.lab?'<option value="policy_test">Контроль блокировки</option>':'';
         const policy=rec.lab && plan?'<div class="lab-checks">'+plan.policy_rules.map((rule,i)=>
           '<span class="'+(rule.passed?'pass':'block')+'" title="'+escapeHtml(rule.id)+'">'+
           (rule.passed?'✓ ':'× ')+['Формат','Количество','Словарь','Уникальность','JSON'][i]+'</span>').join('')+'</div>'+
           '<div class="lab-hash">SHA-256 · '+escapeHtml(plan.guardrail.sha256)+'</div>':'';
-        const ok=plan && plan.guardrail.status==='PASSED';
+        const ok=plan && plan.status==='PASSED' && plan.guardrail.status==='PASSED';
         node.innerHTML='<div class="h phase">01 &nbsp; ML-анализ<span class="flag">'+row.tier+'</span></div>'+
+        '<div class="tiny">Авторская softmax_v3 · '+(state.report.ml_mode==='softmax_v3'?'активна':'выключена')+' · вклад в rule-score = 0</div>'+
         '<div class="h"><span>Тема · '+escapeHtml(fs.label==='unknown'?'нет данных':fs.label)+'</span><span class="tiny">'+({explicit:'Метка ФС',ml:'ML · учебная модель',abstain:'Модель воздержалась'})[fs.source]+'</span></div>'+
         (pred.length?'<details><summary>Оценки ML · '+escapeHtml(pred[0][0])+' '+percent(pred[0][1])+'</summary><pre>'+escapeHtml(JSON.stringify(fs.probabilities,null,2))+'</pre><p class="tiny">Учебные данные. Оценки не меняют итоговый балл.</p></details>':'')+
         '<details><summary>Признаки и оценка приоритета</summary><pre>'+escapeHtml(JSON.stringify(row.features,null,2))+'</pre><p class="tiny">Прогноз приоритета · '+escapeHtml(row.priority_ml.label)+' · учебная модель. В очереди действует правило '+row.tier+'.</p></details>'+
@@ -2710,7 +2794,8 @@ table.audit-table .score-track{display:none}
         '<button id="generate" class="btn-secondary">Сформировать сценарий</button>'+
         (plan?'<div class="h"><span>'+(rec.lab?'JSON Guardrail':'Guardrail')+' · '+escapeHtml(plan.source)+'</span><span class="flag '+(ok?'pass':'block')+'">'+escapeHtml(plan.guardrail.status)+'</span></div>'+
         policy+(plan.plan.reason?'<div class="tiny">'+escapeHtml(plan.plan.reason)+'</div>':'')+
-        '<div class="tiny">'+escapeHtml(plan.model)+' · попыток LLM '+plan.iterations+'</div>'+
+        (['llm','hybrid'].includes(plan.requested_mode)?
+          '<div class="tiny">Локальная Qwen · '+escapeHtml(plan.model)+' · попыток LLM '+plan.iterations+'</div>':'')+
         (ok?'<div class="result">'+escapeHtml(plan.hypothesis)+'<br>Тесты · '+escapeHtml(plan.scenario.map(t=>t.case).join(', '))+'</div>':'')+
         '<details '+(rec.lab?'open':'')+'><summary>'+(plan.prompt_preview?'Запрос к модели':'JSON сценария')+'</summary><pre id="preview"></pre>'+
         (rec.lab?'<button type="button" class="btn-secondary" id="copyScenario">Копировать JSON</button>':'')+'</details>':'')+
@@ -2733,7 +2818,10 @@ table.audit-table .score-track{display:none}
           const mock=rec.box==='mock';
           byId('log').hidden=rec.box!=='log_import';byId('example').hidden=!mock;
           byId('explain').textContent=mock?'Симуляция на учебных данных. Не проверяет CVE на устройстве.':'Только разбор текста. Подключение к эмулятору не выполняется.';
-          byId('verify').disabled=!ok||['dry-run','policy_test'].includes(plan?.requested_mode)||!!rec.busy;
+          const log = byId('log').value;
+          const invalidLog = rec.box === 'log_import' && (!log.trim() || new TextEncoder().encode(log).length > 65536);
+          if (invalidLog) byId('explain').textContent='Вставьте обезличенный журнал до 64 КиБ в UTF-8.';
+          byId('verify').disabled=!ok||invalidLog||['dry-run','policy_test'].includes(plan?.requested_mode)||!!rec.busy;
           for(const key of ['generate','box','method','example','log'])byId(key).disabled=!!rec.busy;
           byId('msg').textContent=rec.busy?'Обработка…':(rec.err||'');
           const r=rec.run; evidence(row,rec);
@@ -2757,6 +2845,7 @@ table.audit-table .score-track{display:none}
         for(const name of ['box','example'])byId(name).onchange=e=>{rec[name]=e.target.value;rec.run=rec.err=null;paint()};
         byId('log').oninput=()=>{rec.run=null;paint()};
         async function act(isPlan){
+          if (rec.busy || (!isPlan && byId('verify').disabled)) return;
           rec.busy=true;rec.err='';rec.run=null;paint();
           try{
             if(isPlan){rec.plan=null;rec.plan=await request(prefix+'/trigger',{cve_id:row.cve,audit_id:aid,mode:rec.method,max_iterations:2})}
@@ -2777,32 +2866,62 @@ table.audit-table .score-track{display:none}
         for(const rec of historyByCve.values()){if(!rec.busy){rec.box=byId('sbDefault').value;rec.run=null}}
         if(state.report)applyFiltersAndRender(false)
       };
+      let statsSequence = 0;
       async function stats(ml,research=false){
+        const sequence = ++statsSequence;
+        const dialog = byId('stats');
+        byId('statsTitle').textContent = research ? 'Research Contour' : ml ? 'Метрики ML' : 'Журнал экспериментов';
+        byId('statsText').textContent = 'Загрузка метрик…';
+        byId('chart').replaceChildren();
+        byId('statsBody').textContent = '';
+        dialog.querySelector('details').open = false;
+        byId('saveStats').disabled = true;
+        dialog.showModal();
+        dialog.scrollTop = 0;
         try{
           const m=await request(ml?'/ml/status':research?'/research/metrics':'/metrics'), a=m.metrics;
-          const pct=v=>v==null?'—':(100*v).toFixed(1)+'%';
+          if (sequence !== statsSequence) return;
+          const pct=v=>v==null?'—':(100*v).toFixed(1).replace('.',',')+'%';
           const summary=items=>'<div class="summary">'+items.map(([k,v])=>'<span>'+escapeHtml(k)+'<b>'+escapeHtml(String(v))+'</b></span>').join('')+'</div>';
           const table=rows=>'<table>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+escapeHtml(String(v))+'</td>').join('')+'</tr>').join('')+'</table>';
           byId('statsTitle').textContent=ml?'Метрики ML · контрольная выборка':'Журнал экспериментов';
-          byId('statsText').textContent=ml?(a?'Модель темы · '+a.dataset+' · обучение '+a.training_size+' · проверка '+a.test_size:'Модель отключена или отчёт не соответствует весам.'):'Аудитов '+m.audits+' · учебные итоги не устанавливают статус CVE.';
+          byId('statsText').textContent=ml?(a?'Авторская softmax_v3 · '+a.dataset+' · обучение '+a.training_size+' · проверка '+a.test_size:'Модель отключена или отчёт не соответствует весам.'):'Аудитов '+m.audits+' · учебные итоги не устанавливают статус CVE.';
           byId('chart').innerHTML=ml?(a?summary([['Точность',pct(a.accuracy)],['Macro-F1',a.macro_f1.toFixed(3)],['Покрытие',pct(a.coverage)]])+
             'Матрица ошибок · строки — разметка, столбцы — прогноз'+table([['Класс',...a.labels,'Отказ'],...a.confusion_matrix.map((r,i)=>[a.labels[i],...r])])+
             '<p>Модель приоритета повторила правило в '+pct(a.priority.accuracy)+' случаев на '+a.priority.test_size+' примерах. Очередь использует исходный балл.</p>':''):
-            summary([['Сценарии',m.plans],['Проверки',m.runs],['Тесты',m.assertions_passed+' / '+m.assertions]])+
+            summary([['Сценарии',research ? m.generated_triggers : m.plans],['Проверки',m.runs],['Тесты',m.assertions_passed+' / '+m.assertions]])+
             table([['Источник','Планы','Допуск','Проверки'],...Object.entries(m.by_source).map(([k,v])=>[k,v.plans,pct(v.pass_rate),v.runs])]);
           if(!ml && m.recent?.length)byId('chart').innerHTML+='<p style="margin-top:14px">Последние события · UTC</p>'+table([['Время','Событие','CVE','Итог'],...m.recent.map(e=>[e.timestamp.slice(11,19),e.event,e.cve_id||'—',e.verdict||e.guardrail_status||'—'])]);
           if(research){
             byId('statsTitle').textContent='Research Contour · журнал и покрытие';
             byId('chart').innerHTML+=summary([['Допуск',pct(m.pass_rate)],['Откаты',m.fallback_count],['Контроль политики',m.policy_test_count]])+
-              table([['Класс тестов','Сценарии'],...Object.entries(m.by_trigger_class)]);
+              (m.generated_triggers ? table([['Класс тестов','Сценарии'],...Object.entries(m.by_trigger_class)]) :
+                '<p>Сценариев парсера пока нет.</p>');
+            const probes = m.c_probes;
+            byId('chart').innerHTML += '<h3>C99 · статические проверки</h3>' +
+              (probes.generated ? '' : '<p>Сохранённых проверок C99 пока нет. Предпросмотр в расчёт не входит.</p>') +
+              summary([['Пробы',probes.generated],['Допуск',pct(probes.pass_rate)],['Откаты',probes.fallback_count]]) +
+              table([['C-Guardrail','Допуск','Блокировка','Контроль'],
+                     ['Пробы',probes.guardrail_passed,probes.guardrail_blocked,probes.policy_test_count],
+                     ['syntax_check','Успешно','Ошибки','Пропущено'],
+                     ['Проверки',probes.syntax_passed,probes.syntax_failed,probes.syntax_skipped]]) +
+              '<h3>Устройство · режим демо</h3>' +
+              '<p>Веб-интерфейс выполняет только статическую проверку C99. Запусков на устройстве нет. ' +
+              'Метрики v5 рассчитываются отдельно.</p>' +
+              '<code>ALLOW_NDK=no · ALLOW_ADB=no<br>executed_runs=0 · marker_confirmation_rate=null</code>';
             const a=m.reference_asb;
-            byId('chart').innerHTML+='<p>Подвыборка ASB · прогнозов '+a.predictions+' из '+a.size+'. Явных меток '+a.explicit+'. '+escapeHtml(a.reason)+'</p>';
+            byId('chart').innerHTML += a.size
+              ? '<p>Подвыборка ASB · прогнозов '+a.predictions+' из '+a.size+'. Явных меток '+a.explicit+'. '+escapeHtml(a.reason)+'</p>'
+              : '<p>Подвыборка ASB недоступна. Демо работает на встроенных данных.</p>';
           }
           byId('statsBody').textContent=JSON.stringify(m,null,2);
-          byId('stats').querySelector('details').open=false;
-          byId('stats').showModal();
+          byId('saveStats').disabled = false;
           byId('saveStats').onclick=()=>downloadBlob(JSON.stringify(m,null,2),ml?'ml-status.json':'metrics.json','application/json')
-        }catch(e){showError(e.message)}
+        } catch (e) {
+          if (sequence !== statsSequence) return;
+          byId('chart').replaceChildren();
+          byId('statsText').textContent = 'Метрики недоступны. ' + e.message;
+        }
       }
       byId('metrics').onclick=()=>stats(false);
       byId('mlMetrics').onclick=()=>stats(true);
