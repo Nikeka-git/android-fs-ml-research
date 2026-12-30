@@ -10,13 +10,15 @@ from unittest.mock import patch
 
 from asb_audit.core import analyze
 from experiments.eval_real_ml import (
+    _pa1_checks,
+    _regex_first,
     ablation_names_removed,
     load_dataset,
     regex_baseline,
     run,
     split_dataset,
 )
-from fs_ml.fs_ml import LABELS, MODEL, ROOT, context
+from fs_ml.fs_ml import LABELS, MODEL, ROOT, context, identifier_parts, vector
 
 
 def examples(size=8):
@@ -140,13 +142,154 @@ class RealMLEvaluation(unittest.TestCase):
         self.assertLess(report["train_last_date"], report["test_first_date"])
 
     def test_ablation_removes_topic_tokens_inside_identifiers(self):
-        from fs_ml.fs_ml import vector
-
         row = {"description": "ext4_inode z_erofs", "path_hints": ["fs/f2fs_node.c", "src/VOLD_parser"]}
         stripped = vector(ablation_names_removed(row))
         self.assertTrue({"word:inode", "word:node", "word:parser"}.issubset(stripped))
         for name in ("ext4", "f2fs", "erofs", "vold"):
             self.assertNotIn("word:" + name, stripped)
+
+    def test_identifier_parts_are_opt_in_and_preserve_acronyms(self):
+        cases = {
+            "StorageManagerService": ["Storage", "Manager", "Service"],
+            "getMountModeInternal": ["get", "Mount", "Mode", "Internal"],
+            "ext4_mb_init": ["ext4", "mb", "init"],
+            "F2FS": ["F2FS"],
+            "F2FSNode": ["F2FS", "Node"],
+            "EROFS": ["EROFS"],
+            "EROFSFile": ["EROFS", "File"],
+            "VoldNativeService": ["Vold", "Native", "Service"],
+        }
+        for name, parts in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(identifier_parts(name), parts)
+                row = {"description": name}
+                legacy = vector(row)
+                self.assertEqual(legacy, vector(row, split_identifiers=False))
+                self.assertEqual({k for k in legacy if k.startswith("word:")},
+                                 {"word:" + part.lower() for part in name.split("_")})
+                split = vector(row, split_identifiers=True)
+                self.assertTrue(legacy.keys() <= split.keys())
+                self.assertTrue({"word:" + part.lower() for part in parts} <= split.keys())
+                self.assertFalse({"word:f2", "word:fs"} & split.keys())
+
+    def test_identifier_ablation_cleans_description_and_paths_without_mutation(self):
+        row = {
+            "description": "F2FS F2FSNode EROFS ext4_mb_init VoldNativeService StorageManagerService",
+            "path_hints": ["fs/EROFSFile/F2FSNode.c", "src/getExt4Info/checkVoldState.c"],
+        }
+        before = json.dumps(row)
+        clean = ablation_names_removed(row, split_identifiers=True)
+        self.assertEqual(json.dumps(row), before)
+        self.assertEqual(regex_baseline(clean), "unknown")
+        for split in (False, True):
+            terms = {k[5:] for k in vector(clean, split_identifiers=split) if k.startswith("word:")}
+            self.assertFalse(any(name in word for name in ("ext4", "f2fs", "erofs", "vold")
+                                 for word in terms))
+            if split:
+                self.assertTrue({"node", "native", "storage", "manager", "service", "mb", "init",
+                                 "file", "info", "state"} <= terms)
+        unrelated = {"description": "clusterofs"}
+        self.assertEqual(ablation_names_removed(unrelated, split_identifiers=True)["description"],
+                         unrelated["description"])
+
+    def test_regex_first_only_consults_fallback_on_abstention(self):
+        calls = []
+
+        def fallback(row):
+            calls.append(row["description"])
+            return "vold"
+
+        classify = _regex_first(fallback)
+        self.assertEqual(classify({"description": "F2FS F2FS"}), "F2FS")
+        self.assertEqual(classify({"description": "volume"}), "vold")
+        self.assertEqual(classify({"description": "ext4 EROFS"}), "vold")
+        self.assertEqual(calls, ["volume", "ext4 EROFS"])
+        self.assertEqual(_regex_first(lambda row: "unknown")({"description": "volume"}), "unknown")
+
+    def test_extended_eval_matches_legacy_split_and_default_outputs(self):
+        self.write_csv(examples())
+        baseline = run(self.out, self.registry)
+        files = {p: p.read_bytes() for p in self.out.iterdir()}
+        self.assertNotIn("extended_eval", baseline)
+        self.assertEqual(baseline, run(self.out, self.registry, extended_eval=False))
+        self.assertEqual(files, {p: p.read_bytes() for p in self.out.iterdir()})
+        extended = run(self.out, self.registry, extended_eval=True)
+        self.assertEqual(extended, run(self.out, self.registry, extended_eval=True))
+        self.assertEqual(extended, json.loads((self.out / "real_ml_eval.json").read_bytes()))
+        extra = extended.pop("extended_eval")
+        self.assertEqual(extended, baseline)
+        self.assertEqual(extra["majority_train"], LABELS[0])
+        methods = extra["methods"]
+        self.assertEqual(set(methods), {
+            "regex_baseline", "regex_plus_majority", "softmax_v3", "softmax_v3_split_identifiers",
+            "hybrid_regex_ml", "hybrid_regex_ml_split_identifiers",
+        })
+        markdown = (self.out / "real_ml_eval.md").read_text(encoding="utf8")
+        for name, variants in methods.items():
+            self.assertIn(name, markdown)
+            self.assertEqual(set(variants), {"original", "ablation_names_removed", "ablation_train_and_test"})
+            for mode, result in variants.items():
+                preds = result["predictions"]
+                self.assertEqual([r["cve_id"] for r in preds], baseline["test_ids"])
+                self.assertEqual(result["vold_recall"], result["per_class"]["vold"]["recall"])
+                self.assertEqual(set(result["per_class"]), set(LABELS))
+                self.assertEqual(result["profile_to_other"], sum(
+                    p["label"] != "other" and p["prediction"] == "other" for p in preds))
+                self.assertEqual(result["errors"], [p for p in preds if p["prediction"] != p["label"]])
+                for p in result["errors"]:
+                    self.assertIn(f"{p['cve_id']} ({p['label']} → {p['prediction']})", markdown)
+                if name != "regex_baseline":
+                    self.assertIn("pa1_vs_regex", result)
+        self.assertIsNone(methods["regex_baseline"]["ablation_names_removed"]["selective_accuracy"])
+        for mode, regex in methods["regex_baseline"].items():
+            for suffix in ("", "_split_identifiers"):
+                ml = methods["softmax_v3" + suffix][mode]["predictions"]
+                hybrid = methods["hybrid_regex_ml" + suffix][mode]["predictions"]
+                for rule, fallback, actual in zip(regex["predictions"], ml, hybrid, strict=True):
+                    self.assertEqual(actual, fallback if rule["prediction"] == "unknown" else rule)
+
+    def test_real_ml_05_verified_card_regression(self):
+        # Sparse CI omits the root registry. In verified mode it supplies no examples.
+        self.write_csv(examples(1))
+        cards = ROOT / "data/annotations/real_50_cards.json"
+        report = run(self.out, self.registry, cards, require_verified=True, stratified=True)
+        self.assertEqual(report["dataset_sha256"],
+                         "4e3b353f4ec22d41ba9d8c004d75180e842aab2f0559a01336494966b13f032e")
+        self.assertEqual((report["seed"], report["train_size"], report["test_size"]), (42, 38, 14))
+        results = report["results"]
+        for run_result, hits, f1 in (
+            (results["original"], 12, .83111),
+            (results["ablation_names_removed"], 8, .51778),
+            (results["ablation_train_and_test"], 7, .37206),
+            (results["regex_baseline"]["original"], 10, .80000),
+        ):
+            self.assertEqual(run_result["accuracy"], round(hits / 14, 5))
+            self.assertEqual(run_result["macro_f1"], f1)
+
+    def test_majority_is_from_training_only(self):
+        records = examples()
+        # Swap the most common labels across the time boundary while preserving class support.
+        records[0]["fs_type"] = "other"
+        records[-1]["fs_type"] = "ext4"
+        self.write_csv(records)
+        report = run(self.out, self.registry, min_test_per_class=1, extended_eval=True)
+        self.assertEqual(report["split_strategy"], "chronological")
+        self.assertEqual(report["extended_eval"]["majority_train"], "other")
+        self.assertLess(report["test_distribution"]["other"], report["test_distribution"]["ext4"])
+        control = report["extended_eval"]["methods"]["regex_plus_majority"]
+        self.assertEqual(control["ablation_train_and_test"]["profile_to_other"], 9)
+        for mode, result in control.items():
+            regex = report["extended_eval"]["methods"]["regex_baseline"][mode]
+            for r, p in zip(regex["predictions"], result["predictions"], strict=True):
+                self.assertEqual(p["prediction"], "other" if r["prediction"] == "unknown" else r["prediction"])
+
+    def test_pa1_rejects_profile_regression_even_with_higher_accuracy(self):
+        reference = dict(accuracy=.7, macro_f1=.8, vold_recall=1., profile_to_other=0)
+        improved = dict(reference, accuracy=.9, macro_f1=.85)
+        self.assertTrue(all(_pa1_checks(improved, reference).values()))
+        self.assertFalse(all(_pa1_checks(reference, reference).values()))
+        for change in ({"vold_recall": .5}, {"profile_to_other": 1}):
+            self.assertFalse(all(_pa1_checks({**improved, **change}, reference).values()))
 
     def test_duplicate_words_fail_before_training_including_ablation(self):
         self.write_csv(examples())
@@ -335,6 +478,7 @@ class RealMLEvaluation(unittest.TestCase):
         day = date(2025, 1, 10)
         reference = analyze(raw, day, enabled=False)["rows"][0]
         run(self.out, self.registry)
+        run(self.out, self.registry, extended_eval=True)
         self.assertEqual(before, [path.read_bytes() if path.exists() else None for path in paths])
         hints = {"CVE-2025-1000": {"description": "f2fs segment flash"}}
         actual = analyze(raw, day, hints=hints)["rows"][0]

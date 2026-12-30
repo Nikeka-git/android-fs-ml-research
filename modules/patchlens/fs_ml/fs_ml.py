@@ -36,11 +36,23 @@ def context(meta):
     return paths, desc, branch, cwe
 
 
-def features(meta, component, age, tagged):
+_IDENTIFIER_BOUNDARY = re.compile(r"_+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z0-9])(?=[A-Z][a-z])")
+
+
+def identifier_parts(text):
+    """Keep digits inside acronyms (F2FSNode -> F2FS, Node)."""
+    return _IDENTIFIER_BOUNDARY.split(text)
+
+
+def features(meta, component, age, tagged, *, split_identifiers=False):
     """Extract observable facts, never adding predicted tags to the risk score."""
     paths, desc, branch, cwe = context(meta)
+    source = " ".join(paths) + " " + desc
+    if split_identifiers:
+        # Augment the original vocabulary. The legacy tokenizer already separates underscores.
+        source += " " + " ".join(identifier_parts(source))
     words = sorted(set(re.findall(r"[a-zа-яё][a-zа-яё0-9]{1,31}",
-                                 (" ".join(paths)+" "+desc).lower())) - {"kernel","android","fs"})
+                                 source.lower())) - {"kernel","android","fs"})
     f = dict(component=component, age_days=age, has_fs_tag=tagged, path_hints=paths,
              kernel_branch=branch, cwe_class_guess=cwe, description_length=len(desc),
              keywords=sorted(WORDS.intersection(words)))
@@ -92,7 +104,7 @@ def train_head(examples, labels):
     return weights
 
 
-def vector(row):
+def vector(row, *, split_identifiers=False):
     """Transform either the legacy hint or a richer manually annotated record."""
     meta = {k:row[k] for k in FIELDS if k in row}
     if "hint" in row:
@@ -102,7 +114,7 @@ def vector(row):
     comp = row.get("component", "unknown")
     if type(age) is not int or age < 0 or type(tag) is not bool or not isinstance(comp,str):
         raise ValueError("Проверьте поля age_days, component, has_fs_tag.")
-    return features(meta, comp, age, tag)[1]
+    return features(meta, comp, age, tag, split_identifiers=split_identifiers)[1]
 
 
 def predict(model, x):

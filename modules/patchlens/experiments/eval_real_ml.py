@@ -20,7 +20,7 @@ from pathlib import Path
 from asb_audit.core import CVE, _unique
 from asb_audit.workflow import save
 from experiments.train import evaluate
-from fs_ml.fs_ml import LABELS, ROOT, SEED, decision, predict, train_head, vector
+from fs_ml.fs_ml import LABELS, ROOT, SEED, decision, identifier_parts, predict, train_head, vector
 
 REGISTRY = ROOT.parents[1] / "data/exploit_registry.csv"
 MIN_SUPPORT = 8
@@ -192,11 +192,19 @@ def load_dataset(registry=REGISTRY, extra_json=None, *, require_verified=False):
     }
 
 
-def ablation_names_removed(row):
+def ablation_names_removed(row, *, split_identifiers=False):
     """Remove literal topic names from text and path hints on a copy."""
+    def strip_identifier(match):
+        # Remove the name from the whole identifier too, without breaking unrelated words.
+        return "".join(" " if NAMES.fullmatch(part) else part
+                       for part in identifier_parts(match[0]))
+
     # The feature tokenizer splits identifiers on underscores, whereas regex \b does not.
     def strip_names(text):
-        return NAMES.sub(" ", text.replace("_", " ")).strip()
+        text = NAMES.sub(" ", text.replace("_", " "))
+        if split_identifiers:
+            text = re.sub(r"[a-zA-Z0-9]+", strip_identifier, text)
+        return text.strip()
 
     paths = [strip_names(path) for path in row.get("path_hints", [])]
     return {
@@ -213,8 +221,8 @@ def regex_baseline(row):
     return names.pop() if len(names) == 1 else "unknown"
 
 
-def _words(row):
-    return frozenset(k for k in vector(row) if k.startswith("word:"))
+def _words(row, *, split_identifiers=False):
+    return frozenset(k for k in vector(row, split_identifiers=split_identifiers) if k.startswith("word:"))
 
 
 def _counts(rows):
@@ -222,15 +230,24 @@ def _counts(rows):
     return {label: counts[label] for label in LABELS}
 
 
-def _check_split(train, test):
+def _check_split(train, test, *, split_identifiers=False):
     """Check all three train/test transformations before fitting any weights."""
     if {r["cve_id"] for r in train}.intersection(r["cve_id"] for r in test):
         raise ValueError("Одинаковые CVE в train и test.")
-    original = {_words(r) for r in train}
-    stripped = {_words(ablation_names_removed(r)) for r in train}
+
+    def words(row, ablate=False):
+        if ablate:
+            row = ablation_names_removed(row, split_identifiers=split_identifiers)
+        tokens = _words(row, split_identifiers=split_identifiers)
+        if ablate and split_identifiers and any(NAMES.fullmatch(t[5:]) for t in tokens):
+            raise ValueError("В признаках после абляции осталось название класса.")
+        return tokens
+
+    original = {words(r) for r in train}
+    stripped = {words(r, True) for r in train}
     for row in test:
-        reduced = _words(ablation_names_removed(row))
-        if _words(row) in original or reduced in original or reduced in stripped:
+        reduced = words(row, True)
+        if words(row) in original or reduced in original or reduced in stripped:
             raise ValueError("Совпадение полных наборов word:* между train и test.")
 
 
@@ -318,17 +335,20 @@ def _top_features(weights):
     return result
 
 
-def _fit(rows):
-    weights = train_head([(vector(r), r["label"]) for r in rows], LABELS)
+def _fit(rows, *, split_identifiers=False):
+    def encode(row):
+        return vector(row, split_identifiers=split_identifiers)
+
+    weights = train_head([(encode(r), r["label"]) for r in rows], LABELS)
     model = {"topic": weights}
 
     def classify(row):
-        return decision(predict(model, vector(row)))
+        return decision(predict(model, encode(row)))
 
     return classify, _top_features(weights)
 
 
-def _experiment(rows, report):
+def _experiment(rows, report, *, extended_eval=False):
     train, test, strategy = split_dataset(
         rows, min_test_per_class=report["min_test_per_class"], stratified=report["force_stratified"]
     )
@@ -337,6 +357,8 @@ def _experiment(rows, report):
             f"Нет общей границы дат для {len(LABELS)} классов при доле теста 25–30%, "
             f"минимуме 4 обучающих и {report['min_test_per_class']} тестовых CVE на класс."
         )
+    if extended_eval:
+        _check_split(train, test, split_identifiers=True)
     stripped_test = [ablation_names_removed(r) for r in test]
     original, features = _fit(train)
     ablated, reduced_features = _fit([ablation_names_removed(r) for r in train])
@@ -363,6 +385,108 @@ def _experiment(rows, report):
         top_features=features,
         top_features_ablated=reduced_features,
     )
+    if extended_eval:
+        report["extended_eval"] = _extended_eval(train, test, original, ablated)
+
+
+_MODES = ("original", "ablation_names_removed", "ablation_train_and_test")
+
+
+def _regex_first(fallback):
+    """Consult the fallback only on an abstention, never on an explicit regex result."""
+    def classify(row):
+        label = regex_baseline(row)
+        return fallback(row) if label == "unknown" else label
+
+    return classify
+
+
+def _comparison(rows, classify):
+    result = _measure(rows, classify)
+    result["vold_recall"] = result["per_class"]["vold"]["recall"]
+    result["profile_to_other"] = sum(e["prediction"] == "other" for e in result["errors"])
+    return result
+
+
+def _pa1_checks(result, reference):
+    """Compare to regex in the same mode. A new time slice is still required."""
+    return {
+        "accuracy_higher": result["accuracy"] > reference["accuracy"],
+        "macro_f1_higher": result["macro_f1"] > reference["macro_f1"],
+        "vold_recall_preserved": result["vold_recall"] >= reference["vold_recall"],
+        "profile_to_other_not_increased": result["profile_to_other"] <= reference["profile_to_other"],
+    }
+
+
+def _extended_eval(train, test, original, ablated):
+    """Use a shared, identifier-aware ablation across all six methods."""
+    majority = max(LABELS, key=_counts(train).get)  # LABELS order breaks ties.
+    stripped_train = [ablation_names_removed(r, split_identifiers=True) for r in train]
+    stripped_test = [ablation_names_removed(r, split_identifiers=True) for r in test]
+    if stripped_train != [ablation_names_removed(r) for r in train]:
+        ablated, _ = _fit(stripped_train)
+    split, _ = _fit(train, split_identifiers=True)
+    split_ablated, _ = _fit(stripped_train, split_identifiers=True)
+    methods = {}
+    for mode in _MODES:
+        rows = test if mode == "original" else stripped_test
+        base_ml, split_ml = ((ablated, split_ablated) if mode == "ablation_train_and_test"
+                             else (original, split))
+        classifiers = {
+            "regex_baseline": regex_baseline,
+            "softmax_v3": base_ml,
+            "softmax_v3_split_identifiers": split_ml,
+            "regex_plus_majority": _regex_first(lambda row: majority),
+            "hybrid_regex_ml": _regex_first(base_ml),
+            "hybrid_regex_ml_split_identifiers": _regex_first(split_ml),
+        }
+        scores = {name: _comparison(rows, classify) for name, classify in classifiers.items()}
+        for name, result in scores.items():
+            if name != "regex_baseline":
+                result["pa1_vs_regex"] = _pa1_checks(result, scores["regex_baseline"])
+            methods.setdefault(name, {})[mode] = result
+    return {"version": "5.2", "majority_train": majority, "methods": methods}
+
+
+def _extended_markdown(lines, extended, baseline):
+    lines.extend([
+        "## v5.2 · Сравнение на одном разбиении",
+        "",
+        f"Самый частый класс обучения — {extended['majority_train']}. При равенстве частот "
+        "используется порядок LABELS. Резервный прогноз применяется только при отказе Regex.",
+        "Для всех методов при абляции удалены также имена внутри составных идентификаторов. "
+        "У Regex и контроля по частоте обе абляции совпадают, поскольку метки обучения не меняются.",
+        "",
+        "A1 сравнивает метод с Regex в том же режиме. Требуются рост Accuracy и Macro-F1, "
+        "сохранение полноты vold и отсутствие роста числа профильных записей, отнесённых к other. "
+        "Это проверка на текущей выборке. Для решения о замене правил нужен новый временной срез.",
+    ])
+    for mode, title in zip(_MODES, ("Original", "Ablation test", "Ablation train+test"), strict=True):
+        lines.append("\n### " + title)
+        runs = [(name, variants[mode]) for name, variants in extended["methods"].items()]
+        summary = []
+        for name, result in runs:
+            checks = result.get("pa1_vs_regex")
+            verdict = "база" if not checks else ("да" if all(checks.values()) else "нет")
+            summary.append((name, result["accuracy"], result["macro_f1"], result["coverage"],
+                            result["selective_accuracy"], result["vold_recall"],
+                            result["profile_to_other"], verdict))
+        _table(lines, ["Метод", "Accuracy", "Macro-F1", "Coverage", "Selective accuracy",
+                       "**Recall vold**", "Профиль → other", "A1"], summary)
+        _table(lines, ["Метод", *("Recall " + label for label in LABELS), "Ошибки и отказы"],
+               [(name, *(result["per_class"][label]["recall"] for label in LABELS),
+                 ", ".join(f"{e['cve_id']} ({e['label']} → {e['prediction']})"
+                           for e in result["errors"]) or "—") for name, result in runs])
+        lines.append("Изменения относительно исходного softmax_v3 в том же режиме. "
+                     "Прочерк означает совпадение с исходным прогнозом.")
+        changes = []
+        for i, old in enumerate(baseline[mode]["predictions"]):
+            previous = old["prediction"]
+            predictions = [r["predictions"][i]["prediction"] for _, r in runs]
+            if any(p != previous for p in predictions):
+                changes.append([old["cve_id"], old["label"], previous,
+                                *(p if p != previous else None for p in predictions)])
+        _table(lines, ["CVE", "Метка", "Исходный прогноз", *(name for name, _ in runs)], changes)
 
 
 def _table(lines, headers, rows):
@@ -476,11 +600,13 @@ def _markdown(report):
                 for label, terms in report[key].items()
             ],
         )
+    if "extended_eval" in report:
+        _extended_markdown(lines, report["extended_eval"], results)
     return "\n".join(lines) + "\n"
 
 
 def run(out, registry=REGISTRY, extra_json=None, *, min_test_per_class=2,
-        stratified=False, require_verified=False):
+        stratified=False, require_verified=False, extended_eval=False):
     """Train in memory only and write the same two reports for all support levels."""
     rows, stats = load_dataset(registry, extra_json, require_verified=require_verified)
     canonical = json.dumps(rows, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
@@ -512,7 +638,7 @@ def run(out, registry=REGISTRY, extra_json=None, *, min_test_per_class=2,
             "До достижения минимума обучение и оценка пропущены."
         )
     else:
-        _experiment(rows, report)
+        _experiment(rows, report, extended_eval=extended_eval)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     save(out / "real_ml_eval.json", report)
@@ -526,6 +652,8 @@ def main():
     parser.add_argument("--registry", type=Path, default=REGISTRY)
     parser.add_argument("--extra-json", type=Path)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--extended-eval", action="store_true",
+                        help="Сравнить шесть методов v5.2 на том же разбиении, включая абляции.")
     parser.add_argument("--require-verified", action="store_true",
                         help="Требовать verified=true даже для одиночного legacy-файла.")
     parser.add_argument("--stratified", action="store_true",
