@@ -1,0 +1,342 @@
+"""Offline regression tests for the real-CVE evaluation contract."""
+
+import csv
+import json
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+from asb_audit.core import analyze
+from experiments.eval_real_ml import (
+    ablation_names_removed,
+    load_dataset,
+    regex_baseline,
+    run,
+    split_dataset,
+)
+from fs_ml.fs_ml import LABELS, MODEL, ROOT, context
+
+
+def examples(size=8):
+    """Small controlled fixture with independent text cues and unique document terms."""
+    clues = [
+        "journal inode transaction",
+        "checkpoint segment flash",
+        "decompressor image cluster",
+        "mount volume manager",
+        "camera display pixel",
+    ]
+    rows = []
+    for index, (label, clue) in enumerate(zip(LABELS, clues, strict=True)):
+        name = label.lower() if label != "other" else ""
+        for j in range(size):
+            rows.append(
+                {
+                    "cve_id": f"CVE-2025-{1000 + index * 100 + j}",
+                    "date": f"2025-{j + 1:02}-01",
+                    "component": "Kernel",
+                    "description": f"{name} {clue} doc{index}x{j}",
+                    "path_hints": f"fs/{name}/info.c" if name else "drivers/display.c",
+                    "fs_type": label.swapcase(),
+                }
+            )
+    return rows
+
+
+class RealMLEvaluation(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.registry = self.root / "input.csv"
+        self.notes = self.root / "extra.json"
+        self.out = self.root / "out"
+        for name in ("socket.socket", "socket.getaddrinfo"):
+            network = patch(name, side_effect=AssertionError("Network access"))
+            network.start()
+            self.addCleanup(network.stop)
+
+    def write_csv(self, records):
+        keys = sorted({key for row in records for key in row})
+        with self.registry.open("w", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=keys)
+            writer.writeheader()
+            writer.writerows(records)
+
+    def test_registry_annotations_and_bounds(self):
+        records = examples(1)
+        cid = records[0]["cve_id"]
+        records[0].update(
+            fs_type="unknown",
+            cwe_ids="CWE-20",
+            kernel_version="5.10",
+            nvd_url="https://nvd.nist.gov/vuln/detail/" + cid,
+            date="",
+        )
+        self.write_csv(records)
+        self.notes.write_text(
+            json.dumps(
+                {
+                    cid: {
+                        "filesystems": ["ext4"],
+                        "context": {
+                            "description": "journal " * 400,
+                            "path_hints": [f"fs/module{i}:" + "x" * 120 for i in range(9)],
+                        },
+                    }
+                }
+            ),
+            encoding="utf8",
+        )
+        rows, stats = load_dataset(self.registry, self.notes)
+        self.assertEqual(stats["skipped_unlabeled"], 0)
+        self.assertEqual([r["label"] for r in rows], LABELS)
+        row = rows[0]
+        self.assertEqual(row["date"], "2025-01-01")
+        self.assertEqual(row["source_url"], records[0]["nvd_url"])
+        paths, desc, branch, cwe = context(
+            {k: row[k] for k in ("description", "path_hints", "kernel_branch", "cwe_class_guess")}
+        )
+        self.assertEqual((len(paths), len(desc), branch, cwe), (6, 2048, "5.10", "CWE-20"))
+        self.assertEqual(len(paths[0]), 96)
+
+    def test_conflicts_missing_text_and_unknown_are_excluded(self):
+        records = examples(1)
+        records[1]["description"] = " "
+        records[2]["fs_type"] = "unknown"
+        records[3].update(
+            date="",
+            date_added="2026-12-08",
+            bulletin_url="https://source.android.com/docs/security/bulletin/2025-04-01",
+        )
+        self.write_csv(records + [dict(records[0], fs_type="EROFS"), records[4]])
+        rows, stats = load_dataset(self.registry)
+        self.assertEqual(stats["skipped_unlabeled"], 3)
+        self.assertEqual([r["label"] for r in rows], ["vold", "other"])
+        self.assertEqual(rows[0]["date"], "2025-04-01")
+
+    def test_chronological_disjoint_split(self):
+        self.write_csv(examples())
+        rows, _ = load_dataset(self.registry)
+        train, test, strategy = split_dataset(rows + [rows[0]])
+        self.assertEqual((strategy, len(train), len(test)), ("chronological", 30, 10))
+        self.assertLess(max(r["date"] for r in train), min(r["date"] for r in test))
+        self.assertTrue({r["cve_id"] for r in train}.isdisjoint(r["cve_id"] for r in test))
+        for part in (train, test):
+            self.assertEqual({r["label"] for r in part}, set(LABELS))
+
+    def test_chronological_singleton_requires_explicit_opt_in(self):
+        records = examples()
+        records[-2]["date"] = "2025-01-01"
+        records[5]["date"] = "2025-08-01"
+        self.write_csv(records)
+        rows, _ = load_dataset(self.registry)
+        self.assertEqual(split_dataset(rows)[2], "stratified")
+        report = run(self.out, self.registry, min_test_per_class=1)
+        self.assertEqual(report["split_strategy"], "chronological")
+        self.assertEqual(report["test_distribution"]["other"], 1)
+        self.assertLess(report["train_last_date"], report["test_first_date"])
+
+    def test_ablation_removes_topic_tokens_inside_identifiers(self):
+        from fs_ml.fs_ml import vector
+
+        row = {"description": "ext4_inode z_erofs", "path_hints": ["fs/f2fs_node.c", "src/VOLD_parser"]}
+        stripped = vector(ablation_names_removed(row))
+        self.assertTrue({"word:inode", "word:node", "word:parser"}.issubset(stripped))
+        for name in ("ext4", "f2fs", "erofs", "vold"):
+            self.assertNotIn("word:" + name, stripped)
+
+    def test_duplicate_words_fail_before_training_including_ablation(self):
+        self.write_csv(examples())
+        rows, _ = load_dataset(self.registry)
+        for extra in ("", " vold"):
+            rows[7]["description"] = rows[0]["description"] + extra
+            with self.assertRaisesRegex(ValueError, "word"):
+                split_dataset(rows)
+
+    def test_fallback_reason_only_when_chronology_fails(self):
+        records = examples()
+        for tied, forced, expected in (
+            (False, False, "chronological"),
+            (True, False, "stratified"),
+            (True, True, "stratified"),
+        ):
+            with self.subTest(tied=tied, forced=forced):
+                self.write_csv([dict(r, date="2025-01-01") for r in records] if tied else records)
+                run(self.out, self.registry, stratified=forced)
+                saved = json.loads((self.out / "real_ml_eval.json").read_bytes())
+                markdown = (self.out / "real_ml_eval.md").read_text(encoding="utf8")
+                self.assertEqual(saved["split_strategy"], expected)
+                if tied and not forced:
+                    self.assertIn("границы дат", saved["split_fallback_reason"])
+                    self.assertIn(saved["split_fallback_reason"], markdown)
+                else:
+                    self.assertNotIn("split_fallback_reason", saved)
+                    self.assertNotIn("Причина перехода", markdown)
+
+    def test_tied_dates_stratification_and_seed(self):
+        records = examples(9)
+        for row in records:
+            row["date"] = "2025-01-01"
+        self.write_csv(records)
+        rows, _ = load_dataset(self.registry)
+        train, test, strategy = split_dataset(rows, seed=42)
+        self.assertEqual(strategy, "stratified")
+        self.assertEqual((train, test, strategy), split_dataset(rows[::-1]))
+        self.assertTrue(0.25 <= len(test) / len(rows) <= 0.30)
+        self.assertEqual({row["label"] for row in test}, set(LABELS))
+
+    def test_all_runs_share_test_and_ablation_preserves_clues(self):
+        self.write_csv(examples())
+        first = run(self.out, self.registry)
+        self.assertEqual(first, run(self.out, self.registry))
+        self.assertEqual(first, json.loads((self.out / "real_ml_eval.json").read_bytes()))
+        self.assertIn("Macro-F1", (self.out / "real_ml_eval.md").read_text(encoding="utf8"))
+        results = first["results"]
+        for name in ("original", "ablation_names_removed", "ablation_train_and_test"):
+            metrics = results[name]
+            self.assertEqual([p["cve_id"] for p in metrics["predictions"]], first["test_ids"])
+            self.assertEqual(metrics["accuracy"], 1)
+            self.assertEqual(metrics["macro_f1"], 1)
+            self.assertEqual(len(metrics["confusion_matrix"]), 5)
+            self.assertTrue(all(len(row) == 6 for row in metrics["confusion_matrix"]))
+        baseline = results["regex_baseline"]
+        self.assertEqual(baseline["original"]["accuracy"], 0.8)
+        reduced = baseline["ablation_names_removed"]
+        self.assertEqual(reduced["coverage"], 0)
+        self.assertIsNone(reduced["selective_accuracy"])
+        for label in LABELS:
+            self.assertEqual(reduced["per_class"][label]["tp"], 0)
+            self.assertEqual(reduced["per_class"][label]["abstain"], 2)
+            self.assertEqual(len(first["top_features"][label]), 8)
+        stripped = ablation_names_removed(
+            {"description": "ExT4 checkpoint", "path_hints": ["fs/F2FS", "vold"]}
+        )
+        self.assertEqual(stripped["description"], "checkpoint")
+        self.assertEqual(stripped["path_hints"], ["fs/"])
+        self.assertEqual(regex_baseline(stripped), "unknown")
+
+    def test_directory_cards_and_quarantine_before_split(self):
+        self.write_csv(examples(1))
+        cards = []
+        for record in examples():
+            cards.append({"cve_id": record["cve_id"], "verified": True,
+                          "description": record["description"], "fs_relevance": record["fs_type"],
+                          "asb_date": record["date"], "cwe": "CWE-20"})
+        rejected = [
+            dict(cards[0], cve_id=f"CVE-2099-100{i}", **fields)
+            for i, fields in enumerate(({"verified": False}, {"status": "unverified_placeholder"},
+                                        {"verified": 1}, {"verified": "true"}, {"verified": None}))
+        ]
+        del rejected[-1]["verified"]
+        folder = self.root / "annotations"
+        folder.mkdir()
+        (folder / "one.json").write_text(json.dumps(cards[0]), encoding="utf8")
+        (folder / "more.json").write_text(json.dumps(cards[1:] + rejected), encoding="utf8")
+        rows, stats = load_dataset(self.registry, folder)
+        self.assertEqual((len(rows), stats["skipped_unverified"]), (40, 5))
+        self.assertEqual(rows[1]["date"], cards[1]["asb_date"])
+        self.assertEqual(rows[1]["cwe_class_guess"], "CWE-20")
+        for force in (True, False):
+            report = run(self.out, self.registry, folder, stratified=force)
+            self.assertEqual(report["split_strategy"], "stratified" if force else "chronological")
+            self.assertEqual(set(report["train_ids"] + report["test_ids"]), {c["cve_id"] for c in cards})
+            self.assertEqual(report["skipped_unverified"], 5)
+            self.assertIn("skipped_unverified", (self.out / "real_ml_eval.md").read_text(encoding="utf8"))
+
+    def test_quarantine_dominates_duplicate_and_legacy_registry(self):
+        self.write_csv(examples())
+        example = examples()[0]
+        self.notes.write_text(json.dumps([dict(example, verified=True), dict(example, verified=False)]),
+                              encoding="utf8")
+        rows, stats = load_dataset(self.registry, self.notes)
+        self.assertEqual(rows, [])
+        self.assertEqual(stats["skipped_unverified"], 2)
+        self.notes.write_text(json.dumps([example]), encoding="utf8")
+        self.assertEqual(load_dataset(self.registry, self.notes, require_verified=True)[0], [])
+        self.assertEqual(len(load_dataset(self.registry, self.notes)[0]), 40)
+
+    def test_offline_nvd_status_and_notes(self):
+        from scripts.verify_nvd_batch import parse_nvd_payload
+        from scripts.apply_verification import update_card
+
+        cid = "CVE-2099-1000"
+        for status in ("Rejected", "Deferred", "Analyzed", "Undergoing Analysis"):
+            payload = {"vulnerabilities": [{"cve": {"id": cid, "vulnStatus": status}}]}
+            row = parse_nvd_payload(cid, payload)
+            self.assertEqual(row["vuln_status"], status)
+            self.assertIn(status, row["notes"])
+            self.assertEqual(row["verified"], status != "Rejected")
+            updated = update_card({"cve_id": cid}, {cid: row}, {})
+            self.assertIn(status, updated["notes"])
+            self.assertEqual(updated["verified"], status != "Rejected")
+        self.assertFalse(parse_nvd_payload(cid, {})["verified"])
+
+    def test_untouched_card_and_forced_quarantine(self):
+        from scripts.apply_verification import update_card
+
+        card = {"cve_id": "CVE-2099-1000", "verified": True, "notes": "closed-source"}
+        self.assertEqual(update_card(card, {}, {}), card)
+        card["verified"] = False
+        quarantined = update_card(card, {}, {})
+        self.assertEqual(quarantined["status"], "unverified_placeholder")
+        self.assertIs(quarantined["generation_eligible"], False)
+        self.assertNotIn("status", card)
+
+    def test_card_schema_enforces_quarantine(self):
+        from jsonschema import ValidationError
+        from tools.check import check_cards
+
+        card = dict(cve_id="CVE-2099-1000", verified=False, asb_date="unknown", component="Kernel",
+                    subcomponent="Network", severity="unknown", cvss=None, cwe="unknown",
+                    kernel_branch="unknown", description="example", path_hints=[], patch_ref="unknown",
+                    fs_relevance="other", fs_label_source="manual", trigger_class="generic_fs_probe",
+                    race_capable=False, vulnerability_class="unknown", exploitability_constraints=[],
+                    status="unverified_placeholder", failure_reason=[], expected_signals=[],
+                    generation_eligible=False, notes="")
+        folder = self.root / "cards"
+        folder.mkdir()
+        path = folder / "card.json"
+        path.write_text(json.dumps(card), encoding="utf8")
+        check_cards(folder, self.root)
+        for change in ({"generation_eligible": True}, {"status": "UNKNOWN"}, {"extra": "invalid"}):
+            path.write_text(json.dumps({**card, **change}), encoding="utf8")
+            with self.assertRaises(ValidationError):
+                check_cards(folder, self.root)
+
+    def test_annotation_git_policy(self):
+        from tools.check_git import allowed, inspect
+
+        prefix = "modules/patchlens/data/annotations/"
+        self.assertTrue(allowed(prefix + "cards.json"))
+        for name in ("asb.json", "x.real.json", "nested/a.json", "a.py", "nvd_verification_dump.json"):
+            self.assertFalse(allowed(prefix + name))
+        with patch("tools.check_git.git", side_effect=[b"40", b"unit" + b"@example.org"]):
+            self.assertIn("email", inspect(prefix + "cards.json", "100644", "unused"))
+
+    def test_shortfall_skips_training(self):
+        self.write_csv(examples()[:-1])
+        with patch("experiments.eval_real_ml.train_head") as fit:
+            report = run(self.out, self.registry)
+            fit.assert_not_called()
+        self.assertEqual(report["status"], "INSUFFICIENT_CLASS_SUPPORT")
+        self.assertEqual(report["class_shortfall"]["other"], 1)
+        self.assertEqual(sum(report["class_shortfall"].values()), 1)
+        self.assertEqual(report["results"], {})
+        self.assertIn("INSUFFICIENT_CLASS_SUPPORT", (self.out / "real_ml_eval.md").read_text(encoding="utf8"))
+
+    def test_files_and_rule_score_unchanged(self):
+        self.write_csv(examples())
+        paths = (MODEL, ROOT / "data/training.json")
+        before = [path.read_bytes() if path.exists() else None for path in paths]
+        raw = b'{"CVE-2025-1000":[["2025-01-01","Kernel"]]}'
+        day = date(2025, 1, 10)
+        reference = analyze(raw, day, enabled=False)["rows"][0]
+        run(self.out, self.registry)
+        self.assertEqual(before, [path.read_bytes() if path.exists() else None for path in paths])
+        hints = {"CVE-2025-1000": {"description": "f2fs segment flash"}}
+        actual = analyze(raw, day, hints=hints)["rows"][0]
+        self.assertEqual(actual["score"], reference["score"])
+        self.assertEqual(actual["score"], 75)

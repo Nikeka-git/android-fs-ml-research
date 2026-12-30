@@ -17,6 +17,14 @@
       "status": "existing-snapshot",
       "verification_status": "unverified",
       "description": "Снимок исходников и отчётов исследования Android PoC; сборка и выполнение при импорте не проверялись"
+    },
+    {
+      "id": "patchlens",
+      "path": "modules/patchlens",
+      "manifest": "modules/patchlens/module.json",
+      "kind": "research-infrastructure",
+      "status": "prototype",
+      "description": "Локальный аудит ASB, оценка тем и воспроизводимые тесты парсера журналов."
     }
   ],
   "template_directory": "modules/_template",

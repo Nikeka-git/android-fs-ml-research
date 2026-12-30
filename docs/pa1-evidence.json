@@ -1,0 +1,296 @@
+{
+  "date": "2026-12-21",
+  "branch": "patchlens/research-contour",
+  "commit": "c2ecc965d11e5dd47b459c20b88a37d38d86f05f",
+  "source": "patchlens-v5.1-submission.zip",
+  "sha256": "6c4fd30ce90748ba36649c48aeb11a3294ab986240312ff2a3cec6246d3f9dc7",
+  "manifest_entries_verified": 118,
+  "local_files_verified_against_zip": {
+    "modules/patchlens/data/annotations/real_50_cards.json": "d404c1d21d48939dbf00de8d28f161893aad20579a221f6cffbbe1f20051c3ef",
+    "data/exploit_registry.csv": "2568da17cc6ff6a9205613a7b5352facf11a5978b79a10291d84b66d4d488eef",
+    "modules/patchlens/fs_ml/fs_ml.py": "a76b72333e764378772a9d28a2f4503037eb99105c7bf8d2c716fcd47c9a33c6",
+    "modules/patchlens/experiments/eval_real_ml.py": "1e8b6b4b785264d16346ede6ae82b57baccd106a3c68fe69d10de21a5ee9f3bc"
+  },
+  "repeat_runtime": "3.12.16",
+  "guard": "Python audit hook blocked socket.*, subprocess.* and os.system in evaluation process only",
+  "runs": {
+    "chronological": {
+      "matches_release_bytewise": true,
+      "sha256": "69854a1f02d6256b9f442d80c81a149fefd73a4c32af27480559528e5624ec4d",
+      "dataset_sha256": "4e3b353f4ec22d41ba9d8c004d75180e842aab2f0559a01336494966b13f032e",
+      "split_strategy": "stratified",
+      "train_size": 38,
+      "test_size": 14,
+      "seed": 42,
+      "minimum_per_class": 8,
+      "split_fallback_reason": "Нет общей границы дат для 5 классов при доле теста 25–30%, минимуме 4 обучающих и 1 тестовых CVE на класс.",
+      "train_distribution": {
+        "ext4": 7,
+        "F2FS": 7,
+        "EROFS": 7,
+        "vold": 6,
+        "other": 11
+      },
+      "test_distribution": {
+        "ext4": 3,
+        "F2FS": 3,
+        "EROFS": 2,
+        "vold": 2,
+        "other": 4
+      }
+    },
+    "stratified": {
+      "matches_release_bytewise": true,
+      "sha256": "4dc4c2335a1d96a001510554a12d8e3b3822dae66c0ce784678d8e0328ce1013",
+      "dataset_sha256": "4e3b353f4ec22d41ba9d8c004d75180e842aab2f0559a01336494966b13f032e",
+      "split_strategy": "stratified",
+      "train_size": 38,
+      "test_size": 14,
+      "seed": 42,
+      "minimum_per_class": 8,
+      "train_distribution": {
+        "ext4": 7,
+        "F2FS": 7,
+        "EROFS": 7,
+        "vold": 6,
+        "other": 11
+      },
+      "test_distribution": {
+        "ext4": 3,
+        "F2FS": 3,
+        "EROFS": 2,
+        "vold": 2,
+        "other": 4
+      }
+    }
+  },
+  "cards": {
+    "unique": 55,
+    "verified": 52,
+    "quarantine": 3,
+    "generation_eligible": 0
+  },
+  "schema_count": 10,
+  "test_file_count": 14,
+  "identical_ids_and_results": true,
+  "recomputed": {
+    "original": {
+      "correct": 12,
+      "incorrect_answer": 2,
+      "abstain": 0,
+      "accuracy": 0.85714,
+      "coverage": 1.0,
+      "selective_accuracy": 0.85714,
+      "macro_f1": 0.83111
+    },
+    "ablation_names_removed": {
+      "correct": 8,
+      "incorrect_answer": 3,
+      "abstain": 3,
+      "accuracy": 0.57143,
+      "coverage": 0.78571,
+      "selective_accuracy": 0.72727,
+      "macro_f1": 0.51778
+    },
+    "ablation_train_and_test": {
+      "correct": 7,
+      "incorrect_answer": 4,
+      "abstain": 3,
+      "accuracy": 0.5,
+      "coverage": 0.78571,
+      "selective_accuracy": 0.63636,
+      "macro_f1": 0.37206
+    },
+    "regex_original": {
+      "correct": 10,
+      "incorrect_answer": 0,
+      "abstain": 4,
+      "accuracy": 0.71429,
+      "coverage": 0.71429,
+      "selective_accuracy": 1.0,
+      "macro_f1": 0.8
+    },
+    "regex_ablation_names_removed": {
+      "correct": 0,
+      "incorrect_answer": 0,
+      "abstain": 14,
+      "accuracy": 0.0,
+      "coverage": 0.0,
+      "selective_accuracy": null,
+      "macro_f1": 0.0
+    }
+  },
+  "pair_counts": [
+    {
+      "label": "ext4",
+      "softmax_v3": "ext4",
+      "regex": "ext4",
+      "n": 2
+    },
+    {
+      "label": "ext4",
+      "softmax_v3": "EROFS",
+      "regex": "ext4",
+      "n": 1
+    },
+    {
+      "label": "F2FS",
+      "softmax_v3": "F2FS",
+      "regex": "F2FS",
+      "n": 3
+    },
+    {
+      "label": "EROFS",
+      "softmax_v3": "EROFS",
+      "regex": "EROFS",
+      "n": 2
+    },
+    {
+      "label": "vold",
+      "softmax_v3": "vold",
+      "regex": "vold",
+      "n": 1
+    },
+    {
+      "label": "vold",
+      "softmax_v3": "other",
+      "regex": "vold",
+      "n": 1
+    },
+    {
+      "label": "other",
+      "softmax_v3": "other",
+      "regex": "unknown",
+      "n": 4
+    }
+  ],
+  "historical_only": {
+    "tests-full.txt": "151 passed, 0 skipped",
+    "tests-without-asb.txt": "150 passed, 1 skipped (test_historical)",
+    "syntax_wsl_protocol.txt": "GCC 15.2.0, 34 checks, 11 distinct, 0 errors, 0 warnings, 1 guardrail block",
+    "GitHub Actions": "50406661317, 5/5 jobs success (GitHub metadata)"
+  },
+  "supplemental": {
+    "schema_sha256": {
+      "audit_trail.schema.json": "a5ba3eb027ab793ce634cd8a9273d9180c56f03c40d27e2691e7bf8aaed50108",
+      "cve_card.schema.json": "9e574b0507c8c82aa2c24f22788298d14d0cdcb54aec32122be54ab2cd79c480",
+      "device_run_result.schema.json": "cc9909fce3f062bfca97622d3fc9e6e62de2884ec8e0c8a24df4309789e3c143",
+      "patch_candidate.schema.json": "de3afbf03395616569d1d4454bc43356387169edbbd7d65febc98c53d0045272",
+      "research_metrics.schema.json": "0bee852b8126b545fb71f1d25334ca60bcb762430f428034345c4caf133027f5",
+      "research_plan_event.schema.json": "05178efe13ac1e9a5e0aeccecaf938d2be5d79f8f63d59344e49b9167144ba69",
+      "research_trigger_result.schema.json": "6a7896af3c82b7311c0017484292a1925f172f640b7a90e672782676fe152216",
+      "trigger_result.schema.json": "9361db5ec6c5446772acb9b78afeb363e725d35291b86be502519b8500780abe",
+      "v5_metrics.schema.json": "d1a85254a3c5dcc6eb31ad65ae3b8ab4342078a322ddfce6ce3d8ba6a510a038",
+      "verification_result.schema.json": "25939d1ef697ed590d83de5336b53f3e0a42540d23b9ea399c8df5ba5ac8cc2f"
+    },
+    "cve_card_validation": {
+      "validator": "PowerShell 7.7.0 Test-Json -Schema",
+      "valid": 55,
+      "invalid": 0,
+      "status_counts": {
+        "UNKNOWN": 52,
+        "unverified_placeholder": 3
+      }
+    },
+    "model_fs_json_sha256_zip": "a704be835f9e055edf0c668db0ed004306d8a34bdde18af82b4fb170e1c6c31a",
+    "slides_pdf_sha256": "371fa213bf5bf4c236ea39fffcdddb64322448146b1a8b50e0281421ade8d5c0",
+    "slides_pdf_sha256_before_literature_update": "5611d7f61e1d5ac7774a7afc20fa983c68907535a0f54bba1302c5cfd94ed976",
+    "by_class_correct_and_total": {
+      "ML": {
+        "ext4": [
+          2,
+          3
+        ],
+        "F2FS": [
+          3,
+          3
+        ],
+        "EROFS": [
+          2,
+          2
+        ],
+        "vold": [
+          1,
+          2
+        ],
+        "other": [
+          4,
+          4
+        ]
+      },
+      "Regex": {
+        "ext4": [
+          3,
+          3
+        ],
+        "F2FS": [
+          3,
+          3
+        ],
+        "EROFS": [
+          2,
+          2
+        ],
+        "vold": [
+          2,
+          2
+        ],
+        "other": [
+          0,
+          4
+        ]
+      },
+      "ML_test": {
+        "ext4": [
+          1,
+          3
+        ],
+        "F2FS": [
+          2,
+          3
+        ],
+        "EROFS": [
+          1,
+          2
+        ],
+        "vold": [
+          0,
+          2
+        ],
+        "other": [
+          4,
+          4
+        ]
+      },
+      "ML_train_test": {
+        "ext4": [
+          1,
+          3
+        ],
+        "F2FS": [
+          2,
+          3
+        ],
+        "EROFS": [
+          0,
+          2
+        ],
+        "vold": [
+          0,
+          2
+        ],
+        "other": [
+          4,
+          4
+        ]
+      }
+    },
+    "post_hoc_control": {
+      "description": "Replace Regex unknown with the most frequent label in train on saved predictions. Exploratory only, selected after inspecting test results.",
+      "fallback": "other",
+      "correct_original": 14,
+      "correct_ablated": 4,
+      "total": 14
+    }
+  }
+}

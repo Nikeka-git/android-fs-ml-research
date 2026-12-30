@@ -1,0 +1,204 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "timestamp",
+    "actor",
+    "audit_id",
+    "sha256",
+    "as_of",
+    "filters",
+    "event",
+    "trigger_id",
+    "cve_id",
+    "model",
+    "source",
+    "requested_mode",
+    "generation_sec",
+    "seed",
+    "temperature",
+    "guardrail_status",
+    "violations",
+    "scenario_sha256",
+    "iterations",
+    "attempts",
+    "trigger_class"
+  ],
+  "properties": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actor": {
+      "type": "string"
+    },
+    "audit_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date"
+    },
+    "filters": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "Kernel",
+          "Kernel components",
+          "System",
+          "Media Framework"
+        ]
+      }
+    },
+    "event": {
+      "const": "plan"
+    },
+    "trigger_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "cve_id": {
+      "type": "string",
+      "pattern": "^CVE-[0-9]{4}-[0-9]{4,12}$"
+    },
+    "model": {
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "local_llm",
+        "rules",
+        "fallback",
+        "dry-run",
+        "hybrid",
+        "policy_test"
+      ]
+    },
+    "requested_mode": {
+      "enum": [
+        "rules",
+        "llm",
+        "dry-run",
+        "hybrid",
+        "policy_test"
+      ]
+    },
+    "generation_sec": {
+      "type": "number",
+      "minimum": 0
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "temperature": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "guardrail_status": {
+      "enum": [
+        "PASSED",
+        "BLOCKED_BY_POLICY"
+      ]
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scenario_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "iterations": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "UNAVAILABLE"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "PASSED",
+                  "BLOCKED_BY_POLICY"
+                ]
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "status",
+              "sha256",
+              "violations"
+            ]
+          }
+        ]
+      },
+      "maxItems": 3
+    },
+    "trigger_class": {
+      "enum": [
+        "ext4_log",
+        "f2fs_log",
+        "erofs_log",
+        "volume_records",
+        "kernel_log",
+        "generic_log",
+        "generic_fs_probe"
+      ]
+    },
+    "llm_calls": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Research plan event"
+}

@@ -1,0 +1,387 @@
+{
+  "train": [
+    {
+      "hint": "journal commit",
+      "label": "ext4"
+    },
+    {
+      "hint": "extent tree",
+      "label": "ext4"
+    },
+    {
+      "hint": "journal replay",
+      "label": "ext4"
+    },
+    {
+      "hint": "orphan inode",
+      "label": "ext4"
+    },
+    {
+      "hint": "extent allocation",
+      "label": "ext4"
+    },
+    {
+      "hint": "inode journal",
+      "label": "ext4"
+    },
+    {
+      "hint": "journal transaction",
+      "label": "ext4"
+    },
+    {
+      "hint": "extent inode",
+      "label": "ext4"
+    },
+    {
+      "hint": "segment cleaning",
+      "label": "F2FS"
+    },
+    {
+      "hint": "checkpoint pack",
+      "label": "F2FS"
+    },
+    {
+      "hint": "flash segment",
+      "label": "F2FS"
+    },
+    {
+      "hint": "garbage collection",
+      "label": "F2FS"
+    },
+    {
+      "hint": "flash checkpoint",
+      "label": "F2FS"
+    },
+    {
+      "hint": "node segment",
+      "label": "F2FS"
+    },
+    {
+      "hint": "checkpoint manager",
+      "label": "F2FS"
+    },
+    {
+      "hint": "node allocation",
+      "label": "F2FS"
+    },
+    {
+      "hint": "readonly image",
+      "label": "EROFS"
+    },
+    {
+      "hint": "compressed cluster",
+      "label": "EROFS"
+    },
+    {
+      "hint": "compact image",
+      "label": "EROFS"
+    },
+    {
+      "hint": "readonly compact",
+      "label": "EROFS"
+    },
+    {
+      "hint": "compression cluster",
+      "label": "EROFS"
+    },
+    {
+      "hint": "readahead image",
+      "label": "EROFS"
+    },
+    {
+      "hint": "readonly compression",
+      "label": "EROFS"
+    },
+    {
+      "hint": "compressed image",
+      "label": "EROFS"
+    },
+    {
+      "hint": "volume manager",
+      "label": "vold"
+    },
+    {
+      "hint": "storage daemon",
+      "label": "vold"
+    },
+    {
+      "hint": "volume mount",
+      "label": "vold"
+    },
+    {
+      "hint": "daemon storage manager",
+      "label": "vold"
+    },
+    {
+      "hint": "public volume",
+      "label": "vold"
+    },
+    {
+      "hint": "storage mount",
+      "label": "vold"
+    },
+    {
+      "hint": "private volume",
+      "label": "vold"
+    },
+    {
+      "hint": "volume daemon",
+      "label": "vold"
+    },
+    {
+      "hint": "audio codec",
+      "label": "other"
+    },
+    {
+      "hint": "bluetooth settings",
+      "label": "other"
+    },
+    {
+      "hint": "camera session",
+      "label": "other"
+    },
+    {
+      "hint": "wifi service",
+      "label": "other"
+    },
+    {
+      "hint": "audio session",
+      "label": "other"
+    },
+    {
+      "hint": "camera codec",
+      "label": "other"
+    },
+    {
+      "hint": "bluetooth service",
+      "label": "other"
+    },
+    {
+      "hint": "wifi settings",
+      "label": "other"
+    },
+    {
+      "description": "ext4 journal mount",
+      "component": "Kernel",
+      "age_days": 0,
+      "has_fs_tag": false,
+      "label": "ext4"
+    },
+    {
+      "description": "ext4 extent metadata",
+      "component": "Kernel",
+      "age_days": 50,
+      "has_fs_tag": false,
+      "label": "ext4"
+    },
+    {
+      "description": "ext4 журнал раздела",
+      "component": "Kernel",
+      "age_days": 100,
+      "has_fs_tag": false,
+      "label": "ext4"
+    },
+    {
+      "description": "ext4 inode storage",
+      "component": "Kernel",
+      "age_days": 150,
+      "has_fs_tag": false,
+      "label": "ext4"
+    },
+    {
+      "description": "f2fs flash mount",
+      "component": "Kernel components",
+      "age_days": 0,
+      "has_fs_tag": false,
+      "label": "F2FS"
+    },
+    {
+      "description": "f2fs checkpoint metadata",
+      "component": "Kernel components",
+      "age_days": 50,
+      "has_fs_tag": false,
+      "label": "F2FS"
+    },
+    {
+      "description": "f2fs сегмент раздела",
+      "component": "Kernel components",
+      "age_days": 100,
+      "has_fs_tag": false,
+      "label": "F2FS"
+    },
+    {
+      "description": "f2fs segment storage",
+      "component": "Kernel components",
+      "age_days": 150,
+      "has_fs_tag": false,
+      "label": "F2FS"
+    },
+    {
+      "description": "erofs compressed mount",
+      "component": "System",
+      "age_days": 0,
+      "has_fs_tag": false,
+      "label": "EROFS"
+    },
+    {
+      "description": "erofs image metadata",
+      "component": "System",
+      "age_days": 50,
+      "has_fs_tag": false,
+      "label": "EROFS"
+    },
+    {
+      "description": "erofs сжатие раздела",
+      "component": "System",
+      "age_days": 100,
+      "has_fs_tag": false,
+      "label": "EROFS"
+    },
+    {
+      "description": "erofs readonly storage",
+      "component": "System",
+      "age_days": 150,
+      "has_fs_tag": false,
+      "label": "EROFS"
+    },
+    {
+      "description": "vold volume mount",
+      "component": "System",
+      "age_days": 0,
+      "has_fs_tag": false,
+      "label": "vold"
+    },
+    {
+      "description": "vold manager metadata",
+      "component": "System",
+      "age_days": 50,
+      "has_fs_tag": false,
+      "label": "vold"
+    },
+    {
+      "description": "vold том раздела",
+      "component": "System",
+      "age_days": 100,
+      "has_fs_tag": false,
+      "label": "vold"
+    },
+    {
+      "description": "vold daemon storage",
+      "component": "System",
+      "age_days": 150,
+      "has_fs_tag": false,
+      "label": "vold"
+    },
+    {
+      "description": "codec parser audio",
+      "component": "Media Framework",
+      "age_days": 0,
+      "has_fs_tag": false,
+      "label": "other"
+    },
+    {
+      "description": "ioctl media camera",
+      "component": "Media Framework",
+      "age_days": 50,
+      "has_fs_tag": false,
+      "label": "other"
+    },
+    {
+      "description": "audio slab uaf",
+      "component": "Media Framework",
+      "age_days": 100,
+      "has_fs_tag": false,
+      "label": "other"
+    },
+    {
+      "description": "race oob codec",
+      "component": "Media Framework",
+      "age_days": 150,
+      "has_fs_tag": false,
+      "label": "other"
+    }
+  ],
+  "test": [
+    {
+      "hint": "commit replay",
+      "label": "ext4"
+    },
+    {
+      "hint": "tree inode",
+      "label": "ext4"
+    },
+    {
+      "hint": "journal orphan",
+      "label": "ext4"
+    },
+    {
+      "hint": "inode metadata",
+      "label": "ext4"
+    },
+    {
+      "hint": "flash cleaning",
+      "label": "F2FS"
+    },
+    {
+      "hint": "checkpoint node",
+      "label": "F2FS"
+    },
+    {
+      "hint": "segment history",
+      "label": "F2FS"
+    },
+    {
+      "hint": "manager data",
+      "label": "F2FS"
+    },
+    {
+      "hint": "compact cluster",
+      "label": "EROFS"
+    },
+    {
+      "hint": "compression image",
+      "label": "EROFS"
+    },
+    {
+      "hint": "readonly partition",
+      "label": "EROFS"
+    },
+    {
+      "hint": "readahead data",
+      "label": "EROFS"
+    },
+    {
+      "hint": "private storage",
+      "label": "vold"
+    },
+    {
+      "hint": "mount manager",
+      "label": "vold"
+    },
+    {
+      "hint": "public daemon",
+      "label": "vold"
+    },
+    {
+      "hint": "unrecognized topic",
+      "label": "vold"
+    },
+    {
+      "hint": "audio service",
+      "label": "other"
+    },
+    {
+      "hint": "camera settings",
+      "label": "other"
+    },
+    {
+      "hint": "codec media",
+      "label": "other"
+    },
+    {
+      "hint": "volume audio",
+      "label": "other"
+    }
+  ],
+  "dataset": "synthetic_demo"
+}

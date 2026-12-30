@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "verification_result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trigger_id",
+    "cve_id",
+    "model",
+    "source",
+    "run_id",
+    "fs",
+    "guardrail_status",
+    "verdict",
+    "confidence",
+    "kernel_signal_primary",
+    "sandbox_mode",
+    "simulated",
+    "fixture",
+    "evidence_sha256",
+    "duration_sec",
+    "reason",
+    "cve_status",
+    "assertions_passed",
+    "assertions",
+    "confidence_scope"
+  ],
+  "properties": {
+    "trigger_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "cve_id": {
+      "type": "string",
+      "pattern": "^CVE-[0-9]{4}-[0-9]{4,12}$"
+    },
+    "model": {
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "local_llm",
+        "rules",
+        "fallback",
+        "dry-run",
+        "hybrid"
+      ]
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "fs": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "ext4",
+          "F2FS",
+          "EROFS"
+        ]
+      }
+    },
+    "guardrail_status": {
+      "enum": [
+        "PASSED",
+        "BLOCKED_BY_POLICY"
+      ]
+    },
+    "verdict": {
+      "enum": [
+        "CONFIRMED",
+        "PATCHED",
+        "NOT_REPRODUCED",
+        "INCONCLUSIVE",
+        "BLOCKED_BY_POLICY",
+        "ERROR"
+      ]
+    },
+    "confidence": {
+      "enum": [
+        1.0,
+        null
+      ]
+    },
+    "kernel_signal_primary": {
+      "anyOf": [
+        {
+          "enum": [
+            "KASAN",
+            "KFENCE",
+            "BUG",
+            "EXT4",
+            "F2FS",
+            "EROFS",
+            "TRACE"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sandbox_mode": {
+      "enum": [
+        "mock",
+        "cuttlefish_stub",
+        "log_import",
+        "cuttlefish"
+      ]
+    },
+    "simulated": {
+      "type": "boolean"
+    },
+    "fixture": {
+      "enum": [
+        "signal",
+        "clean",
+        "patched",
+        "ambiguous",
+        "error",
+        "kfence",
+        "bug",
+        "ext4",
+        "f2fs",
+        "erofs",
+        null
+      ]
+    },
+    "evidence_sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "duration_sec": {
+      "type": "number",
+      "minimum": 0
+    },
+    "reason": {
+      "type": "string"
+    },
+    "cve_status": {
+      "const": "REVIEW_REQUIRED"
+    },
+    "assertions_passed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "assertions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "enum": [
+              "marker",
+              "clean",
+              "patch",
+              "partial",
+              "empty"
+            ]
+          },
+          "expected": {
+            "enum": [
+              "CONFIRMED",
+              "NOT_REPRODUCED",
+              "PATCHED",
+              "INCONCLUSIVE",
+              "ERROR"
+            ]
+          },
+          "actual": {
+            "enum": [
+              "CONFIRMED",
+              "NOT_REPRODUCED",
+              "PATCHED",
+              "INCONCLUSIVE",
+              "ERROR"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case",
+          "expected",
+          "actual",
+          "passed"
+        ]
+      },
+      "maxItems": 5
+    },
+    "confidence_scope": {
+      "const": "literal_marker_match"
+    }
+  }
+}

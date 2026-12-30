@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PatchLens device or CI observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id", "mode", "status", "skip_reason", "executed", "simulated",
+    "guardrail_status", "compile_status", "target_abi", "remote_path", "timeout_sec",
+    "verdict", "markers", "kernel_signal_primary", "evidence_sha256", "duration_sec", "reason"
+  ],
+  "$defs": {
+    "marker": {"enum": ["KASAN", "KFENCE", "BUG", "EXT4", "F2FS", "EROFS", "TRACE"]}
+  },
+  "properties": {
+    "run_id": {"type": "string", "pattern": "^[0-9a-f]{32}$", "maxLength": 32},
+    "mode": {"enum": ["device", "mock"]},
+    "status": {"enum": ["COMPLETED", "BLOCKED_BY_POLICY", "SKIPPED", "TIMEOUT", "ERROR"]},
+    "skip_reason": {"enum": [null, "skipped_no_ndk", "skipped_no_adb", "skipped_no_device", "skipped_policy_disabled"]},
+    "executed": {"type": "boolean"},
+    "simulated": {"type": "boolean"},
+    "guardrail_status": {"enum": ["PASSED", "BLOCKED_BY_POLICY"]},
+    "compile_status": {"enum": ["PASSED", "FAILED", "skipped_no_ndk", "not_run"]},
+    "target_abi": {"type": "string", "minLength": 1, "maxLength": 32},
+    "remote_path": {
+      "type": ["string", "null"],
+      "pattern": "^/data/local/tmp/audit/(?!\\.$)(?!.*\\.\\.)[a-zA-Z0-9._-]{1,128}(?![\\s\\S])"
+    },
+    "timeout_sec": {"type": "integer", "minimum": 1, "maximum": 30},
+    "verdict": {"enum": ["CONFIRMED", "INCONCLUSIVE", "NO_SIGNAL", "BLOCKED_BY_POLICY", "SKIPPED", "ERROR"]},
+    "markers": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/marker"}},
+    "kernel_signal_primary": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/marker"}]},
+    "evidence_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "maxLength": 64},
+    "duration_sec": {"type": "number", "minimum": 0},
+    "reason": {"type": "string", "minLength": 1, "maxLength": 160}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"mode": {"const": "mock"}}},
+      "then": {"properties": {"simulated": {"const": true}, "executed": {"const": false}}},
+      "else": {"properties": {"simulated": {"const": false}}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "SKIPPED"}}},
+      "then": {"properties": {
+        "skip_reason": {"type": "string"}, "executed": {"const": false},
+        "verdict": {"const": "SKIPPED"}, "compile_status": {"enum": ["not_run", "skipped_no_ndk"]}
+      }},
+      "else": {"properties": {"skip_reason": {"const": null}}}
+    },
+    {
+      "if": {"properties": {"skip_reason": {"const": "skipped_no_ndk"}}},
+      "then": {"properties": {"compile_status": {"const": "skipped_no_ndk"}}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "BLOCKED_BY_POLICY"}}},
+      "then": {"properties": {
+        "guardrail_status": {"const": "BLOCKED_BY_POLICY"}, "executed": {"const": false},
+        "compile_status": {"const": "not_run"}, "verdict": {"const": "BLOCKED_BY_POLICY"}
+      }},
+      "else": {"properties": {"guardrail_status": {"const": "PASSED"}}}
+    },
+    {
+      "if": {"properties": {"status": {"enum": ["SKIPPED", "BLOCKED_BY_POLICY"]}}},
+      "then": {"properties": {
+        "remote_path": {"type": "null"}, "markers": {"maxItems": 0},
+        "kernel_signal_primary": {"type": "null"}, "evidence_sha256": {"type": "null"}
+      }}
+    },
+    {
+      "if": {"properties": {"status": {"enum": ["COMPLETED", "TIMEOUT"]}}},
+      "then": {"properties": {"compile_status": {"const": "PASSED"}, "remote_path": {"type": "string"}}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "COMPLETED"}}},
+      "then": {
+        "properties": {"verdict": {"enum": ["CONFIRMED", "INCONCLUSIVE", "NO_SIGNAL"]}},
+        "if": {"properties": {"mode": {"const": "device"}}},
+        "then": {"properties": {"executed": {"const": true}}}
+      }
+    },
+    {
+      "if": {"properties": {"status": {"const": "TIMEOUT"}}},
+      "then": {"properties": {"verdict": {"const": "INCONCLUSIVE"}}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "ERROR"}}},
+      "then": {"properties": {"verdict": {"const": "ERROR"}}}
+    },
+    {
+      "if": {"properties": {"verdict": {"const": "CONFIRMED"}}},
+      "then": {"properties": {
+        "markers": {"contains": {"enum": ["KASAN", "KFENCE", "BUG", "EXT4", "F2FS", "EROFS"]}},
+        "kernel_signal_primary": {"enum": ["KASAN", "KFENCE", "BUG", "EXT4", "F2FS", "EROFS"]},
+        "evidence_sha256": {"type": "string"}
+      }}
+    }
+  ]
+}

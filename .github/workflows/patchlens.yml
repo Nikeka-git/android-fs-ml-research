@@ -1,0 +1,91 @@
+name: PatchLens
+on:
+  push:
+    branches: [main, "patchlens/**", "feature/patchlens-*", "release/patchlens-*"]
+    paths:
+      - "modules/patchlens/**"
+      - "docs/patchlens/**"
+      - ".github/workflows/patchlens.yml"
+      - ".github/ISSUE_TEMPLATE/patchlens.md"
+      - ".github/PULL_REQUEST_TEMPLATE/patchlens.md"
+      - "modules/catalog.json"
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+    paths:
+      - "modules/patchlens/**"
+      - "docs/patchlens/**"
+      - ".github/workflows/patchlens.yml"
+      - ".github/ISSUE_TEMPLATE/patchlens.md"
+      - ".github/PULL_REQUEST_TEMPLATE/patchlens.md"
+      - "modules/catalog.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: patchlens-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PIP_NO_INPUT: "1"
+
+jobs:
+  policy:
+    name: PatchLens source policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /modules/patchlens/
+            /modules/catalog.json
+            /modules/README.md
+            /docs/patchlens/
+            /.github/
+            /README.md
+      - name: Check tracked files and issue reference
+        run: python3 -I modules/patchlens/tools/check_git.py
+
+  test:
+    name: PatchLens / ${{ matrix.os }} / Python ${{ matrix.python }}
+    needs: policy
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: modules/patchlens
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /modules/patchlens/
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install binary distributions
+        run: 'python -m pip install --only-binary=:all: --no-cache-dir -r requirements-ci.txt'
+      - run: python -m pip check
+      - name: Lint Python sources
+        run: python -m ruff check --no-cache --target-version py311 --select E9,F .
+      - name: Generate fixtures and run unittest and JSON Schema checks
+        env:
+          PIP_NO_INDEX: "1"
+        run: python -m tools.check
