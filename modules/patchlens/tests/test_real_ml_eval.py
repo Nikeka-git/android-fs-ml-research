@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 import tempfile
 import unittest
 from datetime import date
@@ -265,6 +266,65 @@ class RealMLEvaluation(unittest.TestCase):
         ):
             self.assertEqual(run_result["accuracy"], round(hits / 14, 5))
             self.assertEqual(run_result["macro_f1"], f1)
+
+    def test_annotation_directories_are_isolated(self):
+        self.write_csv(examples(1))
+        old = ROOT / "data/annotations"
+        new = ROOT / "data/annotations_v6"
+        self.assertEqual(list(old.glob("*.json")), [old / "real_50_cards.json"])
+        self.assertEqual(list(new.glob("*.json")), [new / "real_ml_06_cards.json"])
+        old_rows, old_stats = load_dataset(self.registry, old, require_verified=True)
+        new_rows, new_stats = load_dataset(self.registry, new, require_verified=True)
+        self.assertEqual((len(old_rows), old_stats["skipped_unverified"]), (52, 3))
+        self.assertEqual((len(new_rows), new_stats["skipped_unverified"]), (56, 3))
+        old_ids = {r["cve_id"] for r in old_rows}
+        self.assertEqual(old_rows, [r for r in new_rows if r["cve_id"] in old_ids])
+
+    def test_real_ml_06_card_validation(self):
+        from jsonschema import Draft202012Validator
+
+        validator = Draft202012Validator(json.loads((ROOT / "schemas/cve_card.schema.json").read_bytes()))
+        cards = json.loads((ROOT / "data/annotations_v6/real_ml_06_cards.json").read_bytes())
+        old = json.loads((ROOT / "data/annotations/real_50_cards.json").read_bytes())
+        self.assertEqual(cards[:55], old)
+        self.assertEqual(len(cards), 59)
+        self.assertEqual(len({c["cve_id"] for c in cards}), 59)
+        self.assertEqual(sum(c["verified"] is True for c in cards), 56)
+        self.assertEqual(sum(c["status"] == "unverified_placeholder" for c in cards), 3)
+        for card in cards:
+            with self.subTest(cve=card["cve_id"]):
+                validator.validate(card)
+                self.assertIs(card["generation_eligible"], False)
+
+    def test_real_ml_06_chronological_regression(self):
+        self.write_csv(examples(1))
+        report = run(self.out, self.registry, ROOT / "data/annotations_v6",
+                     require_verified=True, min_test_per_class=1, extended_eval=True)
+        self.assertEqual(report["dataset_sha256"],
+                         "f839ecf485795469f33584f4cd858512f0877c705abf6a26525950472db48ac0")
+        self.assertEqual(report["split_strategy"], "chronological")
+        self.assertNotIn("split_fallback_reason", report)
+        self.assertEqual((report["train_size"], report["test_size"]), (41, 15))
+        self.assertEqual((report["train_last_date"], report["test_first_date"]),
+                         ("2025-12-09", "2025-12-16"))
+        self.assertTrue(set(report["train_ids"]).isdisjoint(report["test_ids"]))
+        self.assertEqual(len(report["extended_eval"]["methods"]), 6)
+
+    def test_real_ml_06_git_policy(self):
+        from tools.check_git import MAX_BYTES, RULES, allowed
+
+        prefix = "modules/patchlens/data/annotations_v6/"
+        name = "real_ml_06_cards.json"
+        self.assertTrue(allowed(prefix + name))
+        for other in ("cards.json", "real_ml_06_no_20847.json", "selection.json", "screening_log.md",
+                      "nvd_verification_dump.json", "nested/" + name, "a.py"):
+            with self.subTest(path=other):
+                self.assertFalse(allowed(prefix + other))
+        raw = (ROOT / "data/annotations_v6" / name).read_bytes()
+        self.assertLessEqual(len(raw), MAX_BYTES)
+        content = raw.decode("utf-8")
+        self.assertEqual([key for key, pattern in RULES.items() if re.search(pattern, content)], [])
+        self.assertRegex("unit" + "@example.org", RULES["email"])
 
     def test_majority_is_from_training_only(self):
         records = examples()

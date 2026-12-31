@@ -99,6 +99,9 @@ adbkey*
 !/data/annotations/
 /data/annotations/*
 !/data/annotations/*.json
+!/data/annotations_v6/
+/data/annotations_v6/*
+!/data/annotations_v6/real_ml_06_cards.json
 nvd_verification_dump.json
 !/data/demo.json
 !/data/context.demo.json

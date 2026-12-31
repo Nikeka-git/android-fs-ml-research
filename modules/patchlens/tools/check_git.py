@@ -46,6 +46,8 @@ def allowed(path):
     if p.parts[0] in {"models", "reports", "screenshots"}:
         return len(p.parts) == 2 and p.name == "README.md"
     if p.parts[0] == "data":
+        if p.as_posix() == "data/annotations_v6/real_ml_06_cards.json":
+            return True
         if len(p.parts) == 2:
             return p.name in DATA
         if len(p.parts) != 3 or p.parts[1] != "annotations" or p.suffix != ".json":

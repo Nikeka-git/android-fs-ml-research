@@ -55,7 +55,7 @@ def check_cards(directory, scratch):
         rows, _ = load_dataset(registry, directory)
         if excluded.intersection(r["cve_id"] for r in rows):
             raise RuntimeError("Quarantined card reached train/test input")
-    print(f"Validated {len(cards)} CVE cards. Quarantine check OK.")
+    print(f"Validated {len(cards)} CVE cards in {directory.name}. Quarantine check OK.")
 
 
 def main():
@@ -84,6 +84,10 @@ def main():
     with TemporaryDirectory() as td:
         scratch = Path(td)
         check_cards(ROOT / "data/annotations", scratch)
+        v6 = ROOT / "data/annotations_v6"
+        if not (v6 / "real_ml_06_cards.json").is_file():
+            raise FileNotFoundError("Missing data/annotations_v6/real_ml_06_cards.json")
+        check_cards(v6, scratch)
         # Clean CI needs the fixture. Never replace an existing local model.
         prepare(model_dir=scratch if (ROOT / "models/fs.json").exists() else None)
         os.environ["PATCHLENS_HOME"] = str(Path(td) / "runtime")
